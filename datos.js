@@ -12,9 +12,10 @@ function save(m){
  render();
 }
 let sub='',hd='',open=false,fopen=false,per='Día',reg=null;
-const VER='0.8.12';
+const VER='0.8.13';
 function take(p,n){const used=[];while(n>0&&p.lots.length){const l=p.lots[0],q=Math.min(n,l.q);if(q)used.push({q,c:l.c});l.q-=q;n-=q;if(!l.q)p.lots.shift()}if(n>0)used.push({q:n,c:p.costo});return used}
-const usd=(v,r=S.rate)=>r?`<small>≈ ${(v/r).toFixed(2)} USD</small>`:'';
+const rateLine=k=>S.rates[k]?`Tasa del ${fdate(k)}: 1 USD = ${S.rates[k]} CUP (elTOQUE o registrada a mano)`:'';
+const usd=(v,r)=>r?`<small>≈ ${(v/r).toFixed(2)} USD</small>`:'';
 function calendar(){const y=month.getFullYear(),m=month.getMonth(),gap=(new Date(y,m,1).getDay()+6)%7,n=new Date(y,m+1,0).getDate();
  return`<div class="r"><button data-month="-1">Anterior</button><b style="text-align:center">${month.toLocaleDateString('es',{month:'long',year:'numeric'})}</b><button data-month="1">Siguiente</button></div><p></p><div class="cal">${[...'LMMJVSD'].map(x=>`<small>${x}</small>`).join('')+'<span></span>'.repeat(gap)}${Array.from({length:n},(_,i)=>{const k=day(new Date(y,m,i+1));return`<button data-day="${k}" class="${k==sel?'on':''} ${S.days[k]?'has':''}">${i+1}</button>`}).join('')}</div>`}
 let expr='';
@@ -40,7 +41,7 @@ async function updates(){if(!reg)return say('Las actualizaciones funcionan en la
   const go=()=>{if(w.state=='installed'){navigator.serviceWorker.oncontrollerchange=()=>location.reload();w.postMessage('skip')}};w.onstatechange=go;go()}catch(e){say('Sin conexión. Inténtalo más tarde.')}}
 const dlp=window.claude?.use?claude.use('downloads').catch(()=>null):Promise.resolve(null);
 const fdate=k=>k.split('-').reverse().join('/');
-function report(k){const d=S.days[k];return['CIERRE DE TIENDA '+fdate(k),'',...d.flatMap(r=>{const v=r.ini+r.ent-r.dev-r.fin;return[r.n,`  Inicio ${r.ini} | Entró ${r.ent}${r.dev?' | Devol. '+r.dev:''} | Quedan ${r.fin} | Vendido ${v} = ${money(v*r.venta)}`]}),'','TOTAL VENDIDO: '+money(sums(d).v)]}
+function report(k){const d=S.days[k];return['CIERRE DE TIENDA '+fdate(k),'',...d.flatMap(r=>{const v=r.ini+r.ent-r.dev-r.fin;return[r.n,`  Inicio ${r.ini} | Entró ${r.ent}${r.dev?' | Devol. '+r.dev:''} | Quedan ${r.fin} | Vendido ${v} = ${money(v*r.venta)}`]}),'','TOTAL VENDIDO: '+money(sums(d).v),...(S.rates[k]?[`≈ ${(sums(d).v/S.rates[k]).toFixed(2)} USD`,rateLine(k)]:[])]}
 function sheet(w,hh){const c=document.createElement('canvas');c.width=w;c.height=hh;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,hh);
  g.box=(x,y,a,b,col)=>{g.fillStyle=col;g.fillRect(x,y,a,b)};g.put=(t,x,y,size,col,bold,align,max)=>{g.fillStyle=col;g.font=`${bold?700:400} ${size}px system-ui,sans-serif`;g.textAlign=align||'left';g.fillText(t,x,y,max)};return[c,g]}
 function wrap(t,n){const out=[];String(t).split('\n').forEach(line=>{let l='';line.split(' ').forEach(w=>{if((l+w).length>n&&l){out.push(l.trim());l=''}l+=w+' '});out.push(l.trim())});return out}
@@ -54,7 +55,7 @@ function picture(k){const cat=r=>S.P.find(p=>p.id==r.id)?.cat||'General',rows=[.
  rows.forEach((r,i)=>{const v=r.ini+r.ent-r.dev-r.fin;g.box(200,y,W-230,52,i%2?'#e8f0fb':'#f7faff');g.put(r.n,212,y+34,23,'#10203a',1,'left',nameW-18);x=200+nameW;
   [r.ini,r.ent,...(dev?[r.dev]:[]),r.fin,v,money(v*r.venta)].forEach((t,j)=>{const w=cols[j][1];g.put(t,x+w-12,y+34,23,'#10203a',j==cols.length-1,'right',w-16);x+=w});g.box(200,y+51,W-230,1,'#b9cbe6');y+=52});
  let start=top+52;rows.forEach((r,i)=>{if(i+1==rows.length||cat(rows[i+1])!=cat(r)){const end=top+52+(i+1)*52;g.box(30,start,170,end-start,'#c9dbf5');g.box(30,end-2,W-60,2,'#2a5ca8');g.put(cat(r),115,(start+end)/2+8,21,'#173a6a',1,'center',156);start=end}});
- g.box(30,y,W-60,64,'#173a6a');g.put('TOTAL VENDIDO',46,y+42,28,'#fff',1);g.put(money(sums(rows).v),W-46,y+42,32,'#fff',1,'right');y+=84;
+ g.box(30,y,W-60,64,'#173a6a');g.put('TOTAL VENDIDO',46,y+42,28,'#fff',1);g.put(money(sums(rows).v),W-46,y+(S.rates[k]?32:42),32,'#fff',1,'right');if(S.rates[k])g.put(`≈ ${(sums(rows).v/S.rates[k]).toFixed(2)} USD · tasa ${S.rates[k]}`,W-46,y+56,18,'#cfe0f7',0,'right');y+=84;
  g.strokeStyle='#b9cbe6';g.lineWidth=2;g.strokeRect(30,y,W-60,nh);g.put('Detalles',46,y+34,22,'#2a5ca8',1);note.forEach((t,i)=>g.put(t,46,y+68+i*32,23,'#10203a'));y+=nh+10;
  if(S.sign[k]&&sg)g.drawImage(sg,W-480,y,420,140);g.box(W-480,y+145,420,2,'#10203a');g.put('Firma',W-270,y+176,22,'#566',0,'center');return c}
 function pieces(k){const c=picture(k),n=S.days[k].length;if(n<=20)return[c];
