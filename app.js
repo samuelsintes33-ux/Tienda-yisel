@@ -27,13 +27,16 @@ app.onclick=e=>{
  if(d.edit){form={...p};render();return scrollTo(0,0)}
  if(d.del){if(sure!='del'+p.id){sure='del'+p.id;return render()}S.P=S.P.filter(x=>x!=p);form=null;sure='';return save('Producto borrado. Los cierres anteriores se conservan.')}
  const a=d.act;
+ if(d.mdone){const n=S.memo.find(x=>x.id==d.mdone);n.done=!n.done;return save('Nota actualizada')}
+ if(d.mdel){if(sure!='m'+d.mdel){sure='m'+d.mdel;return render()}S.memo=S.memo.filter(x=>x.id!=d.mdel);sure='';return save('Nota borrada')}
+ if(a=='madd'){const t=$('#mt').value.trim();if(!t)return say('Escribe la nota.');S.memo.unshift({id:Date.now(),t,f:$('#mf').value,who:role});return save('Nota guardada')}
  if(d.gdel){if(sure!='g'+d.gdel){sure='g'+d.gdel;return render()}S.gastos=S.gastos.filter(x=>x.id!=d.gdel);sure='';return save('Gasto borrado')}
  if(a=='gasto'){form={gasto:1};return render()}
  if(a=='own'){form={own:1};return render()}
  if(a=='gsave'){const desc=$('#gd').value.trim(),m=+$('#gm').value,f=$('#gf').value;if(!desc||!(m>0)||!f)return say('Completa el gasto.');S.gastos.unshift({id:Date.now(),d:f,desc,m});form=null;return save('Gasto guardado: '+desc)}
  if(a=='osave'){form.id=+$('#rp').value;const n=S.seq;adjust();if(S.seq!=n){form=null;render()}return}
  if(a=='reset'){if(S.fpass&&!fopen)return say('Entra primero en Finanzas.');if(sure!='reset'){sure='reset';return render()}
-  delete S.code;Object.assign(S,{gastos:[],P:[],days:{},mov:[],log:[],sign:{},notes:{},closeAt:{},draft:{},rates:{},seq:0});sure='';form=null;return save('Datos borrados en este equipo. La nube no se tocó.')}
+  delete S.code;Object.assign(S,{memo:[],gastos:[],P:[],days:{},mov:[],log:[],sign:{},notes:{},closeAt:{},draft:{},rates:{},seq:0});sure='';form=null;return save('Datos borrados en este equipo. La nube no se tocó.')}
  if(a=='hide'){const x=S.P.find(p=>p.id==(form.id||form.in));x.hide=!x.hide;save((x.hide?'Oculto al compartir: ':'Se comparte: ')+x.n)}
  if(a=='low'){form={low:1};return render()}
  if(a=='tools'){form={tools:1};return render()}
@@ -76,7 +79,7 @@ app.onclick=e=>{
  if(a=='perm'){S.edit=!S.edit;save('Permiso cambiado')}
  if(a=='export'){const at=Date.now();give(`gestor-respaldo-${day()}.json`,new Blob([clean()],{type:'application/json'})).then(ok=>{if(ok){S.backupAt=at;save('Copia de seguridad guardada')}})}
  if(a=='import'){const file=$('#bkfile').files[0];if(!file)return say('Elige primero el archivo.');file.text().then(t=>{let v;try{v=JSON.parse(t);if(!Array.isArray(v.P)||!v.days||!themes[v.theme])throw 0}catch(x){return say('Pega una copia completa y válida.')}
-  if(sure!='import'){sure='import';$('[data-act=import]').textContent='Confirmar restauración';return say('Se reemplazarán los datos actuales. Pulsa otra vez.')}v.notes=v.notes||{};v.closeAt=v.closeAt||{};v.gastos=v.gastos||[];v.code=S.code;v.devId=S.devId;v.rev=S.rev;v.sent=S.sent;S=v;S.mov=S.mov||[];S.seq=S.seq||0;S.log=S.log||[];S.sign=S.sign||{};S.draft={};S.rates=S.rates||{};S.rate=S.rate||0;S.P.forEach(p=>p.lots=p.lots||[{q:Math.max(0,p.a+p.t+p.e),c:p.costo}]);sure='';save('Copia restaurada')})}
+  if(sure!='import'){sure='import';$('[data-act=import]').textContent='Confirmar restauración';return say('Se reemplazarán los datos actuales. Pulsa otra vez.')}v.notes=v.notes||{};v.closeAt=v.closeAt||{};v.gastos=v.gastos||[];v.memo=v.memo||[];v.code=S.code;v.devId=S.devId;v.rev=S.rev;v.sent=S.sent;S=v;S.mov=S.mov||[];S.seq=S.seq||0;S.log=S.log||[];S.sign=S.sign||{};S.draft={};S.rates=S.rates||{};S.rate=S.rate||0;S.P.forEach(p=>p.lots=p.lots||[{q:Math.max(0,p.a+p.t+p.e),c:p.costo}]);sure='';save('Copia restaurada')})}
 };
 let low=false,shareOpen=false;
 const hhmm=t=>new Date(t).toLocaleString('es',{hour12:false});
@@ -97,7 +100,7 @@ function win(){
  else if(form.own){title='🛍️ Retiro para mí';body=`<label>Producto<select id="rp">${S.P.map(p=>`<option value="${p.id}">${esc(p.n)}</option>`).join('')}</select></label><label>¿De dónde lo tomó?<select id="aw"><option>tienda</option><option>almacén</option></select></label><label>Cantidad<input type="number" id="aq"></label><label>Nota (opcional)<input type="text" id="an"></label><input type="hidden" id="at" value="Retiro propio"><p><button class="pr" data-act="osave">Registrar retiro</button></p>`}
  else if(form.rec){title='☁️ Recuperar datos';body='<p>Este código está en otro equipo. Al traerlo aquí se cargarán sus datos de la nube y el otro dejará de subir.</p><p><button class="pr" data-act="move">Traer el código a este equipo</button></p>'}
  else if(form.share){title='📤 Compartir inventario';body=`<label>Título<input type="text" id="shop" value="${esc(S.shop||'')}" placeholder="Productos disponibles"></label><p><button data-act="cats">${S.nocat?'Sin categorías':'Con categorías'}: tocar para cambiar</button></p><textarea id="inv" aria-label="Inventario para compartir" style="height:40vh" readonly>${esc(invText())}</textarea><div class="r"><button data-act="icopy">Copiar</button><button data-act="iimg">Imagen</button><button data-act="ipdf">PDF</button>${S.photo?'<button data-act="icard">Tarjeta</button>':''}<button class="pr" data-act="ishare">Compartir</button></div>`}
- else if(form.tools){title='🧮 Calculadora';body=tools()}
+ else if(form.tools){title='🧰 Herramientas';body=tools()}
  else if(form.low){title='⚠️ Se agotan';body=S.P.filter(isLow).map(p=>`<div class="k"><b>${esc(p.n)}</b><br>En almacén: <b>${p.a}</b><br><button data-det="${p.id}">Ver producto</button></div>`).join('')||'<p>No hay productos por agotarse.</p>'}
  else if(form.in){const p=S.P.find(p=>p.id==form.in);title=p.n;body=`<div class="k">En tienda: <div class="big">${p.t+p.e}</div>Precio ${money(p.venta)}${hideBtn(p)}${S.who!='d'?`<label>Cantidad que entra<input type="number" id="n${p.id}"></label><p><button class="pr" data-in="${p.id}">Dar entrada</button></p>`:''}</div>`}
  else if(form.buy){title='Compra de '+form.n;body=[['bq','Cantidad comprada',''],['bc','Costo de cada uno',form.costo],['bv','Precio de venta',form.venta]].map(([k,l,v])=>`<label>${l}<input type="number" id="${k}" value="${v}"></label>`).join('')+'<p><button class="pr" data-act="buy">Guardar compra</button></p>'}
@@ -144,10 +147,15 @@ async function shareImg(pdf){const pages=[];const[p1,p2]=themes[S.theme],tones=[
 const netMsg=e=>e instanceof TypeError||e.name=='TimeoutError'?'No hay conexión con la nube. Inténtalo otra vez.':e.message;
 async function fetchCopy(code){const r=await rpc('recuperar',{p_codigo:code,p_dispositivo:S.devId});form=null;if(!r.datos){S.code=code;return save('Equipo activado')}adopt(r.datos,code)}
 function adopt(datos,code){const old=S,norm2=s=>String(s).trim().toLowerCase();
- S=Object.assign(seed(),{size:16,draft:{},log:[],mov:[],seq:0,sign:{},notes:{},closeAt:{},rates:{},rate:0,gastos:[],who:'both',view:'grid',sort:'cat'},datos,{code,devId:old.devId});S.P.forEach(p=>p.lots=p.lots||[]);
+ S=Object.assign(seed(),{memo:[],size:16,draft:{},log:[],mov:[],seq:0,sign:{},notes:{},closeAt:{},rates:{},rate:0,gastos:[],who:'both',view:'grid',sort:'cat'},datos,{code,devId:old.devId});S.P.forEach(p=>p.lots=p.lots||[]);
  const extra=old.P.filter(p=>p.id>1e12&&!S.P.some(x=>x.id==p.id||norm2(x.n)==norm2(p.n))),ids=extra.map(p=>p.id),days=Object.keys(old.closeAt||{}).filter(k=>old.days[k]&&!S.days[k]),gastos=(old.gastos||[]).filter(g=>!S.gastos.some(x=>x.id==g.id));
- S.P.push(...extra);S.mov.unshift(...(old.mov||[]).filter(m=>ids.includes(m.id)));days.forEach(k=>{S.days[k]=old.days[k];S.closeAt[k]=old.closeAt[k]});S.gastos.unshift(...gastos);
+ S.P.push(...extra);S.mov.unshift(...(old.mov||[]).filter(m=>ids.includes(m.id)));days.forEach(k=>{S.days[k]=old.days[k];S.closeAt[k]=old.closeAt[k]});S.gastos.unshift(...gastos);S.memo=[...(S.memo||[]),...(old.memo||[]).filter(n=>!(S.memo||[]).some(x=>x.id==n.id))];
  const n=extra.length+days.length+gastos.length;S.rev=(S.rev||1)+(n?1:0);S.sent=n?S.rev-1:S.rev;S.lastSync=Date.now();sure='';saved={};role=S.role||role;put();render();say(n?`Datos de la nube cargados, más ${n} registros de este equipo.`:'Datos de la nube cargados.');setTimeout(sync,1000)}
+async function rate(){if(!S||!navigator.onLine)return;try{const r=await fetch(SB+'/functions/v1/tasa',{headers:{apikey:KEY},signal:AbortSignal.timeout(25000)}),j=await r.json();if(!(j.usd>0))return;S.rateAt=j.fecha;if(S.rate!==j.usd||S.rates[j.fecha]!==j.usd){S.rate=j.usd;S.rates[j.fecha]=j.usd;S.rev++;put()}const e=$('#rate');if(e){e.value=j.usd;$('#src').textContent=rateInfo();calc()}}catch(e){}}
+const rateInfo=()=>S.rateAt?`Fuente: elTOQUE, ${fdate(S.rateAt)}. Tasa de referencia del mercado informal.`:'Sin tasa automática todavía; puedes escribirla.';
+setInterval(rate,3600e3);addEventListener('online',rate);
+const due=()=>(S.memo||[]).filter(n=>n.who==role&&!n.done&&n.f&&n.f<=day());
+const memoBox=()=>`<details class="k" ${due().length?'open':''}><summary>📝 Notas y recordatorios</summary><label>Nota<input type="text" id="mt"></label><label>Recordar el día (opcional)<input type="date" id="mf"></label><p><button class="pr" data-act="madd">Guardar nota</button></p>${S.memo.filter(n=>n.who==role).map(n=>`<div class="r"><span>${n.done?'✅ ':n.f&&n.f<=day()?'🔔 ':''}${esc(n.t)}${n.f?`<br><small>${fdate(n.f)}</small>`:''}</span><button data-mdone="${n.id}">${n.done?'Reabrir':'Hecho'}</button><button data-mdel="${n.id}">${sure=='m'+n.id?'Confirmar':'Borrar'}</button></div>`).join('')}</details>`;
 let kb;addEventListener('focusin',e=>{if(e.target.matches('input:not([type=date]),textarea')){clearTimeout(kb);document.body.classList.add('typing');setTimeout(()=>document.activeElement==e.target&&e.target.scrollIntoView({block:'center',behavior:'smooth'}),300)}});
 addEventListener('focusout',()=>kb=setTimeout(()=>document.body.classList.remove('typing'),350));
 load();

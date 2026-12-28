@@ -1,6 +1,6 @@
 async function load(){
  try{const o=indexedDB.open('micaja',1);o.onupgradeneeded=()=>o.result.createObjectStore('k');db=await req(o);const get=k=>req(db.transaction('k').objectStore('k').get(k));S=await get('s');if(S){const f=await get('photo'),g=await get('sign');if(f!==undefined)S.photo=f||undefined;if(g!==undefined)S.sign=g}}catch(e){db=null}
- S=S||seed();S.size=S.size||16;S.draft=S.draft||{};S.dev=S.dev??true;S.gastos=S.gastos||[];S.log=S.log||[];S.notes=S.notes||{};S.closeAt=S.closeAt||{};S.devId=S.devId||Date.now().toString(36)+Math.random().toString(36).slice(2,12);S.rev=S.rev||1;S.sent=S.sent||0;setTimeout(sync,1500);S.mov=S.mov||[];S.seq=S.seq||0;S.sign=S.sign||{};S.who=S.who||'both';S.view=S.view||'grid';S.sort=S.sort||'cat';
+ S=S||seed();S.size=S.size||16;S.draft=S.draft||{};S.dev=S.dev??true;S.gastos=S.gastos||[];S.memo=S.memo||[];setTimeout(rate,800);S.log=S.log||[];S.notes=S.notes||{};S.closeAt=S.closeAt||{};S.devId=S.devId||Date.now().toString(36)+Math.random().toString(36).slice(2,12);S.rev=S.rev||1;S.sent=S.sent||0;setTimeout(sync,1500);S.mov=S.mov||[];S.seq=S.seq||0;S.sign=S.sign||{};S.who=S.who||'both';S.view=S.view||'grid';S.sort=S.sort||'cat';
  const sub={1:'Soda',2:'Dulces',3:'Caramelos',4:'Barras',5:'Mixtos',6:'En polvo'};S.P.forEach(p=>p.sub=p.sub??sub[p.id]??'');try{navigator.storage.persist()}catch(e){}
  S.P.forEach(p=>p.lots=p.lots||[{q:Math.max(0,p.a+p.t+p.e),c:p.costo}]);S.rate=S.rate||0;S.rates=S.rates||{};role=S.role||'';tab=role=='v'?'Cierre':role?'Almacén':'';render();
 }
@@ -12,7 +12,7 @@ function save(m){
  render();
 }
 let sub='',hd='',open=false,fopen=false,per='Día',reg=null;
-const VER='0.8.10';
+const VER='0.8.11';
 function take(p,n){const used=[];while(n>0&&p.lots.length){const l=p.lots[0],q=Math.min(n,l.q);if(q)used.push({q,c:l.c});l.q-=q;n-=q;if(!l.q)p.lots.shift()}if(n>0)used.push({q:n,c:p.costo});return used}
 const usd=(v,r=S.rate)=>r?`<small>≈ ${(v/r).toFixed(2)} USD</small>`:'';
 function calendar(){const y=month.getFullYear(),m=month.getMonth(),gap=(new Date(y,m,1).getDay()+6)%7,n=new Date(y,m+1,0).getDate();
@@ -29,9 +29,9 @@ function press(k){if(k=='C')expr='';else if(k=='⌫')expr=expr.slice(0,-1);else 
  $('#scr').textContent=expr||'0'}
 const opt=sel=>Object.keys(UNITS).map(u=>`<option ${u==sel?'selected':''}>${u}</option>`).join('');
 const inp=(id,l,v='')=>`<label>${l}<input type="number" inputmode="decimal" id="${id}" data-conv value="${v}"></label>`;
-const tools=()=>`<div class="k"><div id="scr" aria-live="polite">${expr||'0'}</div><div class="keys">${['C','⌫','%','÷','7','8','9','×','4','5','6','−','1','2','3','+','0','.','='].map(k=>`<button data-key="${k}" ${k=='='?'class="pr" style="grid-column:span 2"':''}>${k}</button>`).join('')}</div></div>
+const tools=()=>`${memoBox()}<div class="k"><div id="scr" aria-live="polite">${expr||'0'}</div><div class="keys">${['C','⌫','%','÷','7','8','9','×','4','5','6','−','1','2','3','+','0','.','='].map(k=>`<button data-key="${k}" ${k=='='?'class="pr" style="grid-column:span 2"':''}>${k}</button>`).join('')}</div></div>
 <details class="k"><summary>⚖️ Peso</summary>${inp('w','Cantidad')}<label>De<select id="wf" data-conv>${opt('Libra')}</select></label><label>A<select id="wt" data-conv>${opt('Kilogramo')}</select></label><p id="wr"></p>${inp('wp','Precio de cada unidad del primer peso (opcional)')}</details>
-<details class="k"><summary>💵 Dólar</summary>${inp('rate','Tasa: pesos por 1 USD',S.rate||'')}<p><button data-act="rate">Guardar tasa</button></p>${inp('ca','Cantidad de dinero')}<p id="cr"></p></details>`;
+<details class="k"><summary>💵 Dólar</summary>${inp('rate','Tasa: pesos por 1 USD',S.rate||'')}<small id="src">${rateInfo()}</small><p><button data-act="rate">Guardar tasa a mano</button></p>${inp('ca','Cantidad de dinero')}<p id="cr"></p></details>`;
 function calc(){const w=+$('#w').value,f=$('#wf').value,t=$('#wt').value,pr=+$('#wp').value,a=+$('#ca').value,r=+$('#rate').value;
  $('#wr').innerHTML=w?`<b>${fmt(w*UNITS[f]/UNITS[t])}</b> ${t}`+(pr?`<br>Total a cobrar: <b>${fmt(w*pr)} $</b>`:''):'';
  $('#cr').innerHTML=a&&r?`Si son pesos: <b>${fmt(a/r)} USD</b><br>Si son dólares: <b>${fmt(a*r)} CUP</b>`:''}
