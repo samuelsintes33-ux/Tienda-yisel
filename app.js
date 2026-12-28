@@ -27,8 +27,12 @@ app.onclick=e=>{
  if(d.edit){form={...p};render();return scrollTo(0,0)}
  if(d.del){if(sure!='del'+p.id){sure='del'+p.id;return render()}S.P=S.P.filter(x=>x!=p);form=null;sure='';return save('Producto borrado. Los cierres anteriores se conservan.')}
  const a=d.act;
- if(d.mdone){const n=S.memo.find(x=>x.id==d.mdone);n.done=!n.done;return save('Nota actualizada')}
- if(d.mdel){if(sure!='m'+d.mdel){sure='m'+d.mdel;return render()}S.memo=S.memo.filter(x=>x.id!=d.mdel);sure='';return save('Nota borrada')}
+ if(d.note!==undefined){const n=S.memo.find(x=>x.id==d.note);color=n?.c||COLORS[0];form={note:+d.note};return render()}
+ if(d.color){color=d.color;app.querySelectorAll('.dot').forEach(e=>e.classList.toggle('sel',e.dataset.color==color));return}
+ if(a=='notes'){form={notes:1};sure='';return render()}
+ if(a=='nsave'){const title=$('#nt').value.trim(),body=$('#nb').value.trim();if(!title&&!body)return say('La nota está vacía.');let n=S.memo.find(x=>x.id==form.note);if(!n){n={id:Date.now(),who:role};S.memo.unshift(n)}Object.assign(n,{title,body,t:title,c:color,f:$('#nf').value,h:$('#nh').value,u:Date.now()});form={notes:1};return save('Nota guardada')}
+ if(a=='ndone'){const n=S.memo.find(x=>x.id==form.note);n.done=!n.done;form={notes:1};return save('Nota actualizada')}
+ if(a=='ndel'){if(sure!='n'+form.note){sure='n'+form.note;const b2=$('[data-act=ndel]');b2.textContent='Confirmar borrado';return}S.memo=S.memo.filter(x=>x.id!=form.note);sure='';form={notes:1};return save('Nota borrada')}
  if(a=='madd'){const t=$('#mt').value.trim();if(!t)return say('Escribe la nota.');S.memo.unshift({id:Date.now(),t,f:$('#mf').value,who:role});return save('Nota guardada')}
  if(d.gdel){if(sure!='g'+d.gdel){sure='g'+d.gdel;return render()}S.gastos=S.gastos.filter(x=>x.id!=d.gdel);sure='';return save('Gasto borrado')}
  if(a=='gasto'){form={gasto:1};return render()}
@@ -96,7 +100,9 @@ function invText(){const line=p=>`• ${p.n}: ${money(p.venta)}`,g=groups();
 const sharePanel=()=>'<p><button data-act="iopen">📤 Compartir inventario</button></p>';
 function win(){
  if(!form)return'';let title,body;const x=S.P.find(p=>p.id==form.id);
- if(form.gasto){title='➕ Gasto del negocio';body=`<label>¿En qué se gastó?<input type="text" id="gd"></label><label>Importe<input type="number" id="gm"></label><label>Fecha<input type="date" id="gf" value="${day()}"></label><p><button class="pr" data-act="gsave">Guardar gasto</button></p>`}
+ if(form.notes){title='📝 Notas';body=noteList()}
+ else if('note' in form){title=form.note?'Editar nota':'Nota nueva';body=noteEdit()}
+ else if(form.gasto){title='➕ Gasto del negocio';body=`<label>¿En qué se gastó?<input type="text" id="gd"></label><label>Importe<input type="number" id="gm"></label><label>Fecha<input type="date" id="gf" value="${day()}"></label><p><button class="pr" data-act="gsave">Guardar gasto</button></p>`}
  else if(form.own){title='🛍️ Retiro para mí';body=`<label>Producto<select id="rp">${S.P.map(p=>`<option value="${p.id}">${esc(p.n)}</option>`).join('')}</select></label><label>¿De dónde lo tomó?<select id="aw"><option>tienda</option><option>almacén</option></select></label><label>Cantidad<input type="number" id="aq"></label><label>Nota (opcional)<input type="text" id="an"></label><input type="hidden" id="at" value="Retiro propio"><p><button class="pr" data-act="osave">Registrar retiro</button></p>`}
  else if(form.rec){title='☁️ Recuperar datos';body='<p>Este código está en otro equipo. Al traerlo aquí se cargarán sus datos de la nube y el otro dejará de subir.</p><p><button class="pr" data-act="move">Traer el código a este equipo</button></p>'}
  else if(form.share){title='📤 Compartir inventario';body=`<label>Título<input type="text" id="shop" value="${esc(S.shop||'')}" placeholder="Productos disponibles"></label><p><button data-act="cats">${S.nocat?'Sin categorías':'Con categorías'}: tocar para cambiar</button></p><textarea id="inv" aria-label="Inventario para compartir" style="height:40vh" readonly>${esc(invText())}</textarea><div class="r"><button data-act="icopy">Copiar</button><button data-act="iimg">Imagen</button><button data-act="ipdf">PDF</button>${S.photo?'<button data-act="icard">Tarjeta</button>':''}<button class="pr" data-act="ishare">Compartir</button></div>`}
@@ -154,8 +160,13 @@ function adopt(datos,code){const old=S,norm2=s=>String(s).trim().toLowerCase();
 async function rate(){if(!S||!navigator.onLine)return;try{const r=await fetch(SB+'/functions/v1/tasa',{headers:{apikey:KEY},signal:AbortSignal.timeout(25000)}),j=await r.json();if(!(j.usd>0))return;S.rateAt=j.fecha;if(S.rate!==j.usd||S.rates[j.fecha]!==j.usd){S.rate=j.usd;S.rates[j.fecha]=j.usd;S.rev++;put()}const e=$('#rate');if(e){e.value=j.usd;$('#src').textContent=rateInfo();calc()}}catch(e){}}
 const rateInfo=()=>S.rateAt?`Fuente: elTOQUE, ${fdate(S.rateAt)}. Tasa de referencia del mercado informal.`:'Sin tasa automática todavía; puedes escribirla.';
 setInterval(rate,3600e3);addEventListener('online',rate);
-const due=()=>(S.memo||[]).filter(n=>n.who==role&&!n.done&&n.f&&n.f<=day());
-const memoBox=()=>`<details class="k" ${due().length?'open':''}><summary>📝 Notas y recordatorios</summary><label>Nota<input type="text" id="mt"></label><label>Recordar el día (opcional)<input type="date" id="mf"></label><p><button class="pr" data-act="madd">Guardar nota</button></p>${S.memo.filter(n=>n.who==role).map(n=>`<div class="r"><span>${n.done?'✅ ':n.f&&n.f<=day()?'🔔 ':''}${esc(n.t)}${n.f?`<br><small>${fdate(n.f)}</small>`:''}</span><button data-mdone="${n.id}">${n.done?'Reabrir':'Hecho'}</button><button data-mdel="${n.id}">${sure=='m'+n.id?'Confirmar':'Borrar'}</button></div>`).join('')}</details>`;
+const due=()=>{const now=new Date,hm=now.toTimeString().slice(0,5);return(S.memo||[]).filter(n=>n.who==role&&!n.done&&n.f&&(n.f<day()||n.f==day()&&(!n.h||n.h<=hm)))};
+const COLORS=['#fff3b0','#cdeac0','#c9e4ff','#ffd6e0','#e5dbff'];let color=COLORS[0];
+const memoBox=()=>`<p><button class="pr" data-act="notes" style="width:100%">📝 Notas y recordatorios</button></p>`;
+function noteList(){const late=due().map(n=>n.id),l=S.memo.filter(n=>n.who==role).sort((a,b)=>(a.done?1:0)-(b.done?1:0)||(b.u||b.id)-(a.u||a.id));
+ return`<p><button class="pr" data-note="0">＋ Nueva nota</button></p>${l.length?`<div class="notes">${l.map(n=>`<button class="note" data-note="${n.id}" style="background:${esc(n.c||COLORS[0])}"><b>${n.done?'✅ ':''}${esc(n.title||n.t||'Sin título')}</b><span>${esc(n.body||'')}</span><i>${n.f?`${late.includes(n.id)?'🔔':'⏰'} ${fdate(n.f)} ${esc(n.h||'')}`:fdate(day(new Date(n.u||n.id)))}</i></button>`).join('')}</div>`:'<p>Todavía no hay notas.</p>'}`}
+function noteEdit(){const n=S.memo.find(x=>x.id==form.note)||{};
+ return`<p><button data-act="notes">‹ Todas las notas</button></p><label>Título<input type="text" id="nt" value="${esc(n.title||n.t||'')}"></label><label>Nota<textarea id="nb">${esc(n.body||'')}</textarea></label><div class="opts">${COLORS.map(c=>`<button class="dot ${c==color?'sel':''}" data-color="${c}" style="background:${c}" aria-label="Color"></button>`).join('')}</div><details class="k" ${n.f?'open':''}><summary>⏰ Recordatorio</summary><label>Día<input type="date" id="nf" value="${esc(n.f||'')}"></label><label>Hora (opcional)<input type="time" id="nh" value="${esc(n.h||'')}"></label><small>Por ahora avisa al abrir la app. La notificación del teléfono llegará con la APK.</small></details><p><button class="pr" data-act="nsave">Guardar nota</button></p>${n.id?`<div class="r"><button data-act="ndone">${n.done?'Reabrir':'Marcar como hecha'}</button><button data-act="ndel">${sure=='n'+n.id?'Confirmar borrado':'Borrar'}</button></div>`:''}`}
 let kb;addEventListener('focusin',e=>{if(e.target.matches('input:not([type=date]),textarea')){clearTimeout(kb);document.body.classList.add('typing');setTimeout(()=>document.activeElement==e.target&&e.target.scrollIntoView({block:'center',behavior:'smooth'}),300)}});
 addEventListener('focusout',()=>kb=setTimeout(()=>document.body.classList.remove('typing'),350));
 load();

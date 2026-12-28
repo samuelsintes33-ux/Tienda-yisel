@@ -58,3 +58,7 @@ header{gap:6px}header b{min-width:0;font-size:1.1rem}header button{min-width:44p
 @media(max-width:429px){header svg[aria-label="Caja registradora"]{display:none}}#rem{display:flex;align-items:center;gap:8px;padding:6px 10px;margin-top:6px;font-size:.85rem}#rem button{min-height:36px;padding:4px 10px;white-space:nowrap}
 .items>.it{content-visibility:auto;contain-intrinsic-size:auto 6rem}
 .k{box-shadow:none;border-left-width:1px;border-left-color:var(--l)}.it{border-left:4px solid var(--s)}.g{gap:8px}header{padding:6px 10px}.set{margin:8px 0;padding:4px 14px}.set[open]{padding-bottom:14px}#rem{border:0;background:transparent;padding:4px 0}
+.notes{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr));gap:10px;margin-top:10px}
+.note{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;text-align:left;height:10.5rem;overflow:hidden;color:#1c1f26;border:0;border-radius:18px;padding:12px}
+.note b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.note span{flex:1;overflow:hidden;white-space:pre-wrap;font-weight:400;font-size:.85rem;margin-top:4px}.note i{font-style:normal;font-size:.75rem}
+.dot{width:48px;border-radius:50%;border:2px solid var(--l)}.dot.sel{border:4px solid var(--s)}#nb{width:100%;height:32vh;font:inherit;border-radius:14px;padding:10px;background:var(--c);color:var(--t);border:1px solid var(--l)}

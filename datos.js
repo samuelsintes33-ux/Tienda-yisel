@@ -12,7 +12,7 @@ function save(m){
  render();
 }
 let sub='',hd='',open=false,fopen=false,per='Día',reg=null;
-const VER='0.8.11';
+const VER='0.8.12';
 function take(p,n){const used=[];while(n>0&&p.lots.length){const l=p.lots[0],q=Math.min(n,l.q);if(q)used.push({q,c:l.c});l.q-=q;n-=q;if(!l.q)p.lots.shift()}if(n>0)used.push({q:n,c:p.costo});return used}
 const usd=(v,r=S.rate)=>r?`<small>≈ ${(v/r).toFixed(2)} USD</small>`:'';
 function calendar(){const y=month.getFullYear(),m=month.getMonth(),gap=(new Date(y,m,1).getDay()+6)%7,n=new Date(y,m+1,0).getDate();
