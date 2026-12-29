@@ -1,6 +1,6 @@
 async function load(){
  try{const o=indexedDB.open('micaja',1);o.onupgradeneeded=()=>o.result.createObjectStore('k');db=await req(o);const get=k=>req(db.transaction('k').objectStore('k').get(k));S=await get('s');if(S){const f=await get('photo'),g=await get('sign');if(f!==undefined)S.photo=f||undefined;if(g!==undefined)S.sign=g}}catch(e){db=null}
- S=S||seed();S.size=S.size||16;S.draft=S.draft||{};S.dev=S.dev??true;S.gastos=S.gastos||[];S.memo=S.memo||[];setTimeout(rate,800);S.log=S.log||[];S.notes=S.notes||{};S.closeAt=S.closeAt||{};S.devId=S.devId||Date.now().toString(36)+Math.random().toString(36).slice(2,12);S.rev=S.rev||1;S.sent=S.sent||0;setTimeout(sync,1500);S.mov=S.mov||[];S.seq=S.seq||0;S.sign=S.sign||{};S.who=S.who||'both';S.view=S.view||'grid';S.sort=S.sort||'cat';
+ S=S||seed();S.size=S.size||16;S.draft=S.draft||{};S.dev=S.dev??true;S.gastos=S.gastos||[];S.memo=S.memo||[];S.bills=S.bills||[];setTimeout(rate,800);S.log=S.log||[];S.notes=S.notes||{};S.closeAt=S.closeAt||{};S.devId=S.devId||Date.now().toString(36)+Math.random().toString(36).slice(2,12);S.rev=S.rev||1;S.sent=S.sent||0;setTimeout(sync,1500);S.mov=S.mov||[];S.seq=S.seq||0;S.sign=S.sign||{};S.who=S.who||'both';S.view=S.view||'grid';S.sort=S.sort||'cat';
  const sub={1:'Soda',2:'Dulces',3:'Caramelos',4:'Barras',5:'Mixtos',6:'En polvo'};S.P.forEach(p=>p.sub=p.sub??sub[p.id]??'');try{navigator.storage.persist()}catch(e){}
  S.P.forEach(p=>p.lots=p.lots||[{q:Math.max(0,p.a+p.t+p.e),c:p.costo}]);S.rate=S.rate||0;S.rates=S.rates||{};role=S.role||'';tab=role=='v'?'Cierre':role?'Almacén':'';render();
 }
@@ -12,7 +12,7 @@ function save(m){
  render();
 }
 let sub='',hd='',open=false,fopen=false,per='Día',reg=null;
-const VER='0.8.16';
+const VER='0.8.17';
 function take(p,n){const used=[];while(n>0&&p.lots.length){const l=p.lots[0],q=Math.min(n,l.q);if(q)used.push({q,c:l.c});l.q-=q;n-=q;if(!l.q)p.lots.shift()}if(n>0)used.push({q:n,c:p.costo});return used}
 const rateLine=k=>S.rates[k]?`Tasa del ${fdate(k)}: 1 USD = ${S.rates[k]} CUP (elTOQUE o registrada a mano)`:'';
 const usd=(v,r)=>r?`<small>≈ ${(v/r).toFixed(2)} USD</small>`:'';
@@ -58,9 +58,8 @@ function picture(k){const cat=r=>S.P.find(p=>p.id==r.id)?.cat||'General',rows=[.
  g.box(30,y,W-60,64,'#173a6a');g.put('TOTAL VENDIDO',46,y+42,28,'#fff',1);g.put(money(sums(rows).v),W-46,y+(S.rates[k]?32:42),32,'#fff',1,'right');if(S.rates[k])g.put(`≈ ${(sums(rows).v/S.rates[k]).toFixed(2)} USD · tasa ${S.rates[k]}`,W-46,y+56,18,'#cfe0f7',0,'right');y+=84;
  g.strokeStyle='#b9cbe6';g.lineWidth=2;g.strokeRect(30,y,W-60,nh);g.put('Detalles',46,y+34,22,'#2a5ca8',1);note.forEach((t,i)=>g.put(t,46,y+68+i*32,23,'#10203a'));y+=nh+10;
  if(S.sign[k]&&sg)g.drawImage(sg,W-480,y,420,140);g.box(W-480,y+145,420,2,'#10203a');g.put('Firma',W-270,y+176,22,'#566',0,'center');return c}
-function pieces(k){const c=picture(k),n=S.days[k].length;if(n<=20)return[c];
- const cat=r=>S.P.find(p=>p.id==r.id)?.cat||'General',l=S.days[k].map(cat).sort();let cut=Math.ceil(n/2),best=99;l.forEach((x,i)=>{if(i&&x!=l[i-1]&&Math.abs(i-n/2)<best&&Math.abs(i-n/2)<n/6){best=Math.abs(i-n/2);cut=i}});
- const y=212+52*cut,[a,g]=sheet(c.width,y),[b,q]=sheet(c.width,c.height-y+212);g.drawImage(c,0,0);q.drawImage(c,0,0,c.width,212,0,0,c.width,212);q.drawImage(c,0,212-y);q.drawImage(c,0,0,c.width,212,0,0,c.width,212);return[a,b]}
+function pieces(k){const c=picture(k),n=S.days[k].length;if(n<=22)return[c];const m=Math.ceil(n/22),per=Math.ceil(n/m);
+ return Array.from({length:m},(_,i)=>{const y=212+52*per*i,end=i==m-1?c.height:212+52*per*(i+1),[a,g]=sheet(c.width,212+end-y);g.drawImage(c,0,0,c.width,212,0,0,c.width,212);g.drawImage(c,0,y,c.width,end-y,0,212,c.width,end-y);g.put(`Hoja ${i+1} de ${m}`,c.width/2,124,20,'#fff',0,'center');return a})}
 function toPdf(list,name){if(!window.jspdf)return say('No se pudo cargar el creador de PDF.');let d;list.forEach(c=>{const o=c.width>c.height?'l':'p';if(!d)d=new jspdf.jsPDF({unit:'pt',format:[c.width,c.height],orientation:o});else d.addPage([c.width,c.height],o);d.addImage(c.toDataURL('image/png'),'PNG',0,0,c.width,c.height)});give(name,d.output('blob'))}
 async function give(name,blob){const d=await dlp;try{if(d)await d.save({filename:name,data:blob});else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click()}return true}catch(e){say('No se guardó el archivo.')}}
 function pad(){const c=$('#sig');if(!c)return;const g=c.getContext('2d');c.width=900;c.height=300;g.lineWidth=6;g.lineCap=g.lineJoin='round';g.strokeStyle='#14285a';
@@ -70,14 +69,14 @@ function pad(){const c=$('#sig');if(!c)return;const g=c.getContext('2d');c.width
  c.onpointermove=e=>{if(!last)return;const q=at(e),m=[(last[0]+q[0])/2,(last[1]+q[1])/2];g.beginPath();g.moveTo(...mid);g.quadraticCurveTo(...last,...m);g.stroke();mid=m;last=q};
  c.onpointerup=c.onpointercancel=()=>{if(!last)return;last=null;S.sign[sel]=c.toDataURL();save('Cierre firmado: '+fdate(sel))}}
 function accounts(inP,s){const mv=t=>S.mov.filter(m=>m.type==t&&inP(day(new Date(m.t)))),tot=(l,f)=>l.reduce((n,x)=>n+f(x),0);
- const buy=tot(mv('Compra'),m=>m.q*m.cost),lost=tot(mv('Pérdida'),m=>m.loss||0),own=mv('Retiro propio'),ownC=tot(own,m=>m.loss||0),ownV=tot(own,m=>m.q*m.price),g=S.gastos.filter(x=>inP(x.d)),spent=tot(g,x=>x.m),gross=s.v-s.c,net=gross-lost-spent;
+ const buy=tot(mv('Compra').filter(m=>!m.void),m=>m.q*m.cost),lost=tot(mv('Pérdida'),m=>m.loss||0),own=mv('Retiro propio'),ownC=tot(own,m=>m.loss||0),ownV=tot(own,m=>m.q*m.price),g=S.gastos.filter(x=>inP(x.d)),spent=tot(g,x=>x.m),gross=s.v-s.c,net=gross-lost-spent;
  const stock=tot(S.P,p=>tot(p.lots||[],l=>l.q*l.c)),worth=tot(S.P,p=>Math.max(0,p.a+p.t+p.e)*p.venta),row=(l,v,b)=>`<div class="r"><span>${l}</span><span style="text-align:right">${b?'<b>':''}${money(v)}${b?'</b>':''}</span></div>`;
  return`<h3>Cuentas claras</h3><div class="opts"><button data-act="gasto">➕ Gasto</button><button data-act="own">🛍️ Retiro para mí</button></div><div class="k">${row('Ventas',s.v)+row('− Costo de lo vendido',s.c)+row('= Ganancia de las ventas',gross,1)+row('− Gastos del negocio',spent)+row('− Pérdidas',lost)+row('= Ganancia del negocio',net,1)+row('− Retiros para mí (al costo)',ownC)+row('= Queda en el negocio',net-ownC,1)}<small>Lo retirado se habría vendido en ${money(ownV)}.</small></div><div class="k">${row('Comprado en el período',buy)+row('Invertido en mercancía hoy',stock,1)+row('Si se vende todo, entraría',worth)}</div>${g.length?`<details class="k"><summary>Gastos (${g.length})</summary>${g.map(x=>`<div class="r"><span>${fdate(x.d)} · ${esc(x.desc)}: <b>${money(x.m)}</b></span><button data-gdel="${x.id}">${sure=='g'+x.id?'Confirmar':'Borrar'}</button></div>`).join('')}</details>`:''}`}
 function insight(by){const l=Object.entries(by).filter(e=>e[1].u>0).sort((a,b)=>b[1].g-a[1].g);if(!l.length)return'<p>Sin ventas en este período.</p>';
  const card=(t,e,v)=>`<div class="k"><small>${t}</small><br><b>${esc(e[0])}</b><div class="big">${v}</div></div>`,top=l[0],low=l.at(-1),most=[...l].sort((a,b)=>b[1].u-a[1].u)[0];
  return`<h3>Tus productos</h3><div class="g">${card('🏆 Más ganancia',top,money(top[1].g))+card(low[1].g<0?'⚠️ Con pérdida':'🔻 Menos ganancia',low,money(low[1].g))+card('🔥 Más vendido',most,most[1].u+' unidades')}</div><details class="k"><summary>Ver todos (${l.length})</summary>${l.map(([n,x])=>`<p><b>${esc(n)}</b><br>Vendidos ${x.u} · Ventas ${money(x.v)} · Ganancia ${money(x.g)} (${x.v?Math.round(x.g*100/x.v):0}%)</p>`).join('')}</details>`}
 const opened=new Set;
-function fold(){const icons={Nube:'☁️',Instalar:'📲',Tarjeta:'🪪',Versión:'🔄',Tamaño:'🔠',Acomodo:'🧩',Apariencia:'🎨',Contraseña:'🔒',Quién:'📥',Permisos:'✅',Copia:'💾',Borrar:'🗑️'};
+function fold(){const icons={Nube:'☁️',Instalar:'📲',Tarjeta:'🪪',Versión:'🔄',Tamaño:'🔠',Acomodo:'🧩',Apariencia:'🎨',Contraseña:'🔒',Quién:'📥',Permisos:'✅',Cierres:'🧾',Copia:'💾',Borrar:'🗑️'};
  [...app.querySelectorAll(':scope>h3')].forEach(t=>{const key=t.textContent.split(' ')[0],id=t.textContent,d=document.createElement('details');d.className='k set';d.open=opened.has(id);d.innerHTML=`<summary>${icons[key]||'⚙️'} ${esc(id)}</summary>`;t.before(d);let n=t.nextSibling;while(n&&!(n.nodeType==1&&(n.matches('h3,nav,.ov')))){const nx=n.nextSibling;d.append(n);n=nx}t.remove();d.ontoggle=()=>d.open?opened.add(id):opened.delete(id)})}
 const share=()=>`<div class="k"><label>Detalles del cierre<textarea id="note" placeholder="Escribe alguna observación">${esc(S.notes[sel]||'')}</textarea></label><b>Firma del cierre</b><canvas id="sig" aria-label="Espacio para firmar"></canvas><div class="r"><button data-act="clear">Borrar firma</button></div><div class="r"><button data-act="text">Copiar texto</button><button data-act="img">Imagen</button><button class="pr" data-act="pdf">PDF</button></div><textarea id="txt" aria-label="Texto del cierre" hidden readonly></textarea></div>`;
 const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
