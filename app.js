@@ -27,6 +27,8 @@ app.onclick=e=>{
  if(d.edit){form={...p};render();return scrollTo(0,0)}
  if(d.del){if(sure!='del'+p.id){sure='del'+p.id;return render()}S.P=S.P.filter(x=>x!=p);form=null;sure='';return save('Producto borrado. Los cierres anteriores se conservan.')}
  const a=d.act;
+ if(a=='check'){const out=t=>{const e=$('#chk');if(e)e.textContent=t};out('Comprobando…');rpc('sincronizar',{p_codigo:S.code,p_dispositivo:S.devId,p_version:S.ver||0,p_datos:null}).then(r=>out(`✅ Conexión y código correctos. ${r.version==(S.ver||0)?'Este equipo tiene la última versión.':'Hay cambios nuevos en la nube: toca Sincronizar ahora.'}`)).catch(e=>out('❌ '+netMsg(e)));return}
+ if(a=='unlink'){if(sure!='unlink'){sure='unlink';return render()}delete S.code;delete S.base;delete S.ver;sure='';syncErr='';return save('Código quitado. Tus datos siguen en este equipo.')}
  if(d.note!==undefined){const n=S.memo.find(x=>x.id==d.note);color=n?.c||COLORS[0];form={note:+d.note};return render()}
  if(d.color){color=d.color;app.querySelectorAll('.dot').forEach(e=>e.classList.toggle('sel',e.dataset.color==color));return}
  if(a=='notes'){form={notes:1};sure='';return render()}
@@ -40,7 +42,7 @@ app.onclick=e=>{
  if(a=='gsave'){const desc=$('#gd').value.trim(),m=+$('#gm').value,f=$('#gf').value;if(!desc||!(m>0)||!f)return say('Completa el gasto.');S.gastos.unshift({id:Date.now(),d:f,desc,m});form=null;return save('Gasto guardado: '+desc)}
  if(a=='osave'){form.id=+$('#rp').value;const n=S.seq;adjust();if(S.seq!=n){form=null;render()}return}
  if(a=='reset'){if(S.fpass&&!fopen)return say('Entra primero en Finanzas.');if(sure!='reset'){sure='reset';return render()}
-  delete S.code;Object.assign(S,{memo:[],gastos:[],P:[],days:{},mov:[],log:[],sign:{},notes:{},closeAt:{},draft:{},rates:{},seq:0});sure='';form=null;return save('Datos borrados en este equipo. La nube no se tocó.')}
+  delete S.code;delete S.base;delete S.ver;Object.assign(S,{memo:[],gastos:[],P:[],days:{},mov:[],log:[],sign:{},notes:{},closeAt:{},draft:{},rates:{},seq:0});sure='';form=null;return save('Datos borrados en este equipo. La nube no se tocó.')}
  if(a=='hide'){const x=S.P.find(p=>p.id==(form.id||form.in));x.hide=!x.hide;save((x.hide?'Oculto al compartir: ':'Se comparte: ')+x.n)}
  if(a=='low'){form={low:1};return render()}
  if(a=='tools'){form={tools:1};return render()}
@@ -51,7 +53,7 @@ app.onclick=e=>{
  if(a=='iimg')shareImg();
  if(a=='icard')cardImg();
  if(a=='cats'){S.nocat=!S.nocat;save(S.nocat?'Compartir sin categorías':'Compartir con categorías')}
- if(a=='activate'){const code=$('#code').value.trim();if(!code)return say('Escribe el código.');say('Comprobando…');rpc('activar',{p_codigo:code,p_dispositivo:S.devId}).then(()=>fetchCopy(code)).catch(e=>{if(/otro equipo/.test(e.message)){form={rec:{code,move:true}};return render()}say(netMsg(e))})}
+ if(a=='activate'){const code=$('#code').value.trim();if(!code)return say('Escribe el código.');say('Comprobando…');rpc('activar',{p_codigo:code,p_dispositivo:S.devId}).then(()=>join(code)).catch(e=>{if(/otro equipo/.test(e.message)){form={rec:{code,move:true}};return render()}say(netMsg(e))})}
  if(a=='move')fetchCopy(form.rec.code).catch(e=>say(netMsg(e)));
  if(a=='cloud'){if(!S.code)return say('Activa este equipo en Ajustes, apartado Nube.');if(!navigator.onLine)return say('Sin internet. Se subirá al volver la conexión.');if(busy)return say('Sincronizando…');S.rev++;sync().then(()=>say(status()))}
  if(a=='now'){if(busy)return say('Sincronizando…');S.rev++;sync().then(()=>say(status()))}
@@ -83,7 +85,7 @@ app.onclick=e=>{
  if(a=='perm'){S.edit=!S.edit;save('Permiso cambiado')}
  if(a=='export'){const at=Date.now();give(`gestor-respaldo-${day()}.json`,new Blob([clean()],{type:'application/json'})).then(ok=>{if(ok){S.backupAt=at;save('Copia de seguridad guardada')}})}
  if(a=='import'){const file=$('#bkfile').files[0];if(!file)return say('Elige primero el archivo.');file.text().then(t=>{let v;try{v=JSON.parse(t);if(!Array.isArray(v.P)||!v.days||!themes[v.theme])throw 0}catch(x){return say('Pega una copia completa y válida.')}
-  if(sure!='import'){sure='import';$('[data-act=import]').textContent='Confirmar restauración';return say('Se reemplazarán los datos actuales. Pulsa otra vez.')}v.notes=v.notes||{};v.closeAt=v.closeAt||{};v.gastos=v.gastos||[];v.memo=v.memo||[];v.code=S.code;v.devId=S.devId;v.rev=S.rev;v.sent=S.sent;S=v;S.mov=S.mov||[];S.seq=S.seq||0;S.log=S.log||[];S.sign=S.sign||{};S.draft={};S.rates=S.rates||{};S.rate=S.rate||0;S.P.forEach(p=>p.lots=p.lots||[{q:Math.max(0,p.a+p.t+p.e),c:p.costo}]);sure='';save('Copia restaurada')})}
+  if(sure!='import'){sure='import';$('[data-act=import]').textContent='Confirmar restauración';return say('Se reemplazarán los datos actuales. Pulsa otra vez.')}v.notes=v.notes||{};v.closeAt=v.closeAt||{};v.gastos=v.gastos||[];v.memo=v.memo||[];delete v.base;delete v.ver;v.base=S.base;v.ver=S.ver;v.code=S.code;v.devId=S.devId;v.rev=S.rev;v.sent=S.sent;S=v;S.mov=S.mov||[];S.seq=S.seq||0;S.log=S.log||[];S.sign=S.sign||{};S.draft={};S.rates=S.rates||{};S.rate=S.rate||0;S.P.forEach(p=>p.lots=p.lots||[{q:Math.max(0,p.a+p.t+p.e),c:p.costo}]);sure='';save('Copia restaurada')})}
 };
 let low=false,shareOpen=false;
 const hhmm=t=>new Date(t).toLocaleString('es',{hour12:false});
@@ -112,7 +114,7 @@ function win(){
  else if(form.buy){title='Compra de '+form.n;body=[['bq','Cantidad comprada',''],['bc','Costo de cada uno',form.costo],['bv','Precio de venta',form.venta]].map(([k,l,v])=>`<label>${l}<input type="number" id="${k}" value="${v}"></label>`).join('')+'<p><button class="pr" data-act="buy">Guardar compra</button></p>'}
  else if(form.det){title=x.n;body=detail()}
  else{const f=form;title=f.id?'Editar producto':'Producto nuevo';body=[['n','Nombre'],['costo','Cuánto costó cada uno'],['venta','A cuánto se vende'],['a','Cantidad en almacén']].map(([k,l])=>`<label>${l}<input id="f_${k}" type="${k=='n'?'text':'number'}" value="${esc(f[k]??'')}"></label>`).join('')+`<details><summary>Categoría (opcional)</summary>${[['cat','Categoría'],['sub','Subcategoría']].map(([k,l])=>`<label>${l}<input id="f_${k}" type="text" list="l_${k}" value="${esc(f[k]??'')}"></label><datalist id="l_${k}">${uniq(S.P.map(p=>p[k])).map(c=>`<option value="${esc(c)}">`).join('')}</datalist>`).join('')}</details><p><button class="pr" data-act="prod">Guardar producto</button></p>`}
- return`<div class="ov"><div class="box" role="dialog" aria-modal="true"><div class="top"><b>${esc(title)}</b><button data-act="cancel" aria-label="Cerrar">✕</button></div>${body}</div></div>`;
+ return`<div class="ov ${form.notes||'note' in form?'full':''}"><div class="box" role="dialog" aria-modal="true"><div class="top"><b>${esc(title)}</b><button data-act="cancel" aria-label="Cerrar">✕</button></div>${body}</div></div>`;
 }
 function detail(){const x=S.P.find(p=>p.id==form.id),l=S.mov.filter(m=>m.id==x.id);
  return`<div class="k">En almacén <b>${x.a}</b>, en tienda <b>${x.t+x.e}</b><br>Costo ${money(x.costo)}, venta ${money(x.venta)}${x.a<0?'<br>⚠️ Revisar existencias':''}${hideBtn(x)}${S.who!='v'?`<div class="r"><input type="number" id="s${x.id}" placeholder="Cantidad" aria-label="Cantidad a enviar"><button class="pr" data-send="${x.id}">Enviar a tienda</button></div>`:''}<div class="r"><button data-buy="${x.id}">Compra</button><button data-edit="${x.id}">Editar</button><button data-del="${x.id}">${sure=='del'+x.id?'Confirmar':'Borrar'}</button></div></div><details class="k"><summary>Entrada, salida o pérdida</summary><label>Movimiento<select id="at"><option>Entrada</option><option>Salida</option><option>Pérdida</option><option>Retiro propio</option></select></label><label>Lugar<select id="aw"><option>almacén</option><option>tienda</option></select></label><label>Cantidad<input type="number" id="aq"></label><label>Nota (opcional)<input type="text" id="an"></label><p><button class="pr" data-act="adjust">Registrar</button></p></details><details class="k"><summary>Aviso de poco producto</summary><label>Avisar cuando queden<input type="number" id="min" value="${x.min??5}"></label><p><button data-act="min">Guardar aviso</button></p></details><details class="k"><summary>Tránsito (${l.length})</summary>${l.slice(0,40).map(movCard).join('')||'<p>Sin movimientos todavía.</p>'}</details>`}
@@ -128,16 +130,38 @@ let saved={};
 function store(){const t=db.transaction('k','readwrite'),o=t.objectStore('k'),{photo,sign,...core}=S;o.put(core,'s');
  const now={photo:photo||'',sign:JSON.stringify(sign||{})};for(const k in now)if(now[k]!==saved[k])o.put(k=='photo'?now[k]:sign||{},k);const done=()=>saved=now;t.addEventListener('complete',done);return t}
 const put=()=>{try{store()}catch(e){}};
-const clean=()=>JSON.stringify({...S,code:undefined,devId:undefined});
+const clean=()=>JSON.stringify({...S,code:undefined,devId:undefined,base:undefined,ver:undefined});
 async function rpc(fn,body){const r=await fetch(SB+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(25000)});const j=await r.json();if(!r.ok)throw Error(j.message||'Error del servidor');return j}
-const status=()=>!S.code?'Sin código: los datos están solo en este equipo.':syncErr?'⚠️ '+syncErr:S.rev!=S.sent?'⏳ Cambios sin subir a la nube':'☁️ Copia en la nube: '+new Date(S.lastSync).toLocaleString('es');
+const status=()=>!S.code?'Sin código: los datos están solo en este equipo.':syncErr?'⚠️ '+syncErr:S.rev!=S.sent?'⏳ Cambios sin subir a la nube':'☁️ Sincronizado: '+new Date(S.lastSync).toLocaleString('es');
 const paint=()=>{const e=$('#sb');if(!e)return;e.classList.toggle('syncing',busy);e.classList.toggle('err',!!syncErr);e.classList.toggle('pend',!!S.code&&S.rev!=S.sent&&!syncErr);e.title=status()};
-async function sync(){if(!S||!S.code||busy||S.rev==S.sent||!navigator.onLine)return paint();busy=true;paint();const r=S.rev,t0=Date.now();
- try{await rpc('respaldar',{p_codigo:S.code,p_dispositivo:S.devId,p_datos:JSON.parse(clean())});S.sent=r;S.lastSync=Date.now();syncErr='';put()}catch(e){syncErr=e instanceof TypeError||e.name=='TimeoutError'?'Sin conexión con la nube; se intentará otra vez.':e.message}
- await new Promise(ok=>setTimeout(ok,Math.max(0,900-(Date.now()-t0))));busy=false;paint()}
-setInterval(sync,60000);addEventListener('online',sync);document.addEventListener('visibilitychange',()=>S&&sync());
+const SHARED=['P','days','mov','log','sign','notes','closeAt','rates','rate','rateAt','gastos','memo','seq','who','dev','edit','pass','fpass','shop','desc','photo','nocat'];
+const shared=()=>JSON.parse(JSON.stringify(Object.fromEntries(SHARED.map(k=>[k,S[k]]))));
+const isObj=x=>x&&typeof x=='object';
+const same=(a,b)=>a===b||isObj(a)&&isObj(b)&&Object.keys(a).length==Object.keys(b).length&&Object.keys(a).every(k=>same(a[k],b[k]));
+const keyOf=x=>x.num&&x.type?x.t+'|'+x.num+'|'+x.type:x.m&&x.t?x.t+'|'+x.m:x.id;
+const keyed=a=>Array.isArray(a)&&a.every(x=>isObj(x)&&keyOf(x)!==undefined);
+// mezcla de tres vías: base común, este equipo, nube
+function merge(b,l,r,k){
+ if(same(l,b))return r;if(same(r,b))return l;
+ if(keyed(l)&&keyed(r)){const map=a=>new Map((keyed(a)?a:[]).map(x=>[keyOf(x),x])),B=map(b),L=map(l),R=map(r),out=[...new Set([...L.keys(),...R.keys()])].map(i=>merge(B.get(i),L.get(i),R.get(i))).filter(x=>x!==undefined);if(k=='mov'||k=='log')out.sort((x,y)=>y.t-x.t);return out}
+ if(isObj(l)&&isObj(r)&&!Array.isArray(l)&&!Array.isArray(r)){const o={};new Set([...Object.keys(l),...Object.keys(r)]).forEach(x=>{const v=merge(b?.[x],l[x],r[x],x);if(v!==undefined)o[x]=v});return o}
+ if(['a','t','e','seq'].includes(k)&&typeof l=='number'&&typeof r=='number')return r+l-(b||0);
+ return l===undefined?r:l}
+function fixLots(){S.P.forEach(p=>{p.lots=(p.lots||[]).map(x=>({...x}));let n=Math.max(0,p.a+p.t+p.e)-p.lots.reduce((s,x)=>s+x.q,0);if(n>0)p.lots.push({q:n,c:p.costo});else if(n<0)take(p,-n)})}
+let stale=false;
+function apply(remote){const before=shared();let base=S.base,local=before;
+ if(!base){base={};local={P:S.P.filter(p=>p.id>1e12),days:Object.fromEntries(Object.entries(S.days).filter(([d])=>S.closeAt[d])),closeAt:S.closeAt,gastos:S.gastos,memo:S.memo};local=JSON.parse(JSON.stringify(local));for(const x in local)if(!Object.keys(local[x]).length)delete local[x]}
+ const m=merge(base,local,remote);SHARED.forEach(k=>{if(m[k]!==undefined)S[k]=m[k]});fixLots();S.base=JSON.parse(JSON.stringify(remote));if(!same(before,shared()))stale=true}
+function refresh(){const el=document.activeElement;if(stale&&!form&&!(el&&/INPUT|TEXTAREA|SELECT/.test(el.tagName))){stale=false;render()}}
+async function sync(){if(!S||!S.code||busy||!navigator.onLine)return paint();busy=true;const changed=S.rev!=S.sent;if(changed)paint();const r=S.rev;
+ const call=data=>rpc('sincronizar',{p_codigo:S.code,p_dispositivo:S.devId,p_version:S.ver||0,p_datos:data});
+ try{for(let i=0;i<3;i++){const got=await call(null);if(got.datos){apply(got.datos);S.ver=got.version}else if(!got.version){S.ver=0;delete S.base}
+   const mine=shared();if(S.base&&same(mine,S.base))break;const w=await call(mine);if(w.ok){S.ver=w.version;S.base=mine;break}}
+  S.sent=r;S.lastSync=Date.now();syncErr='';put()}catch(e){syncErr=netMsg(e)}
+ busy=false;paint();refresh()}
+setInterval(()=>{if(!document.hidden){sync();refresh()}},12000);addEventListener('focus',sync);addEventListener('online',sync);document.addEventListener('visibilitychange',()=>S&&sync());
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e});
-const cloudBox=()=>`<h3>Nube</h3><p>${S.code?'Equipo activado.':'Escribe el código de este equipo.'}</p>${S.code?'<button data-act="now">Subir copia ahora</button>':'<div class="r"><input type="text" id="code" placeholder="GT-XXXX-XXXX-XXXX" aria-label="Código"><button class="pr" data-act="activate">Activar</button></div>'}<h3>Instalar la aplicación</h3><p><button data-act="install">📲 Instalar en este equipo</button></p><small>Computadora (Chrome o Edge): icono de instalar en la barra de direcciones. Android: menú ⋮, Instalar aplicación. iPhone: Compartir, Añadir a pantalla de inicio.</small><h3>Tarjeta de presentación</h3><label>Nombre de la tienda<input type="text" id="shop" value="${esc(S.shop||'')}"></label><label>Descripción corta<input type="text" id="desc" value="${esc(S.desc||'')}"></label><label>Foto<input type="file" id="photo" accept="image/*"></label>${S.photo?`<p><img src="${esc(S.photo)}" alt="Foto de la tienda" style="max-width:100%;max-height:160px;border-radius:14px"></p><button data-act="nophoto">Quitar foto</button>`:''}`;
+const cloudBox=()=>`<h3>Nube</h3>${S.code?`<p><b>Equipo activado</b><br>Código terminado en ${esc(S.code.slice(-4))}<br>${esc(status())}</p><div class="opts"><button data-act="check">🔍 Verificar conexión</button><button class="pr" data-act="now">Sincronizar ahora</button><button data-act="unlink">${sure=='unlink'?'Tocar otra vez para quitarlo':'Cambiar o quitar código'}</button></div><p id="chk"></p>`:'<p>Escribe el código de este equipo.</p><div class="r"><input type="text" id="code" placeholder="GT-XXXX-XXXX-XXXX" aria-label="Código"><button class="pr" data-act="activate">Activar</button></div>'}<h3>Instalar la aplicación</h3><p><button data-act="install">📲 Instalar en este equipo</button></p><small>Computadora (Chrome o Edge): icono de instalar en la barra de direcciones. Android: menú ⋮, Instalar aplicación. iPhone: Compartir, Añadir a pantalla de inicio.</small><h3>Tarjeta de presentación</h3><label>Nombre de la tienda<input type="text" id="shop" value="${esc(S.shop||'')}"></label><label>Descripción corta<input type="text" id="desc" value="${esc(S.desc||'')}"></label><label>Foto<input type="file" id="photo" accept="image/*"></label>${S.photo?`<p><img src="${esc(S.photo)}" alt="Foto de la tienda" style="max-width:100%;max-height:160px;border-radius:14px"></p><button data-act="nophoto">Quitar foto</button>`:''}`;
 const loadImg=src=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>ok(i);i.onerror=no;i.src=src});
 const png=c=>new Promise(ok=>c.toBlob(ok));
 async function cardImg(){if(!S.photo)return;const img=await loadImg(S.photo),[p1,p2]=themes[S.theme],ih=Math.min(1080,Math.round(1080*img.height/img.width)),[c,g]=sheet(1080,ih+170),sh=img.width*ih/1080;
@@ -151,7 +175,9 @@ async function shareImg(pdf){const pages=[];const[p1,p2]=themes[S.theme],tones=[
   g.put('Precios en pesos cubanos',48,y+45,22,'#8a93a5');if(parts.length>1)g.put(`Parte ${k+1} de ${parts.length}`,1032,y+45,22,'#8a93a5',1,'right');
   if(pdf)pages.push(c);else await give(parts.length>1?`inventario-${k+1}.png`:'inventario.png',await png(c))}if(pdf)toPdf(pages,'inventario.pdf')}
 const netMsg=e=>e instanceof TypeError||e.name=='TimeoutError'?'No hay conexión con la nube. Inténtalo otra vez.':e.message;
-async function fetchCopy(code){const r=await rpc('recuperar',{p_codigo:code,p_dispositivo:S.devId});form=null;if(!r.datos){S.code=code;return save('Equipo activado')}adopt(r.datos,code)}
+async function fetchCopy(code){await rpc('recuperar',{p_codigo:code,p_dispositivo:S.devId});return join(code)}
+function join(code){S.code=code;S.ver=0;delete S.base;form=null;save('Equipo activado. Sincronizando…');setTimeout(sync,200)}
+async function oldCopy(code){const r=await rpc('recuperar',{p_codigo:code,p_dispositivo:S.devId});form=null;if(!r.datos){S.code=code;return save('Equipo activado')}adopt(r.datos,code)}
 function adopt(datos,code){const old=S,norm2=s=>String(s).trim().toLowerCase();
  S=Object.assign(seed(),{memo:[],size:16,draft:{},log:[],mov:[],seq:0,sign:{},notes:{},closeAt:{},rates:{},rate:0,gastos:[],who:'both',view:'grid',sort:'cat'},datos,{code,devId:old.devId});S.P.forEach(p=>p.lots=p.lots||[]);
  const extra=old.P.filter(p=>p.id>1e12&&!S.P.some(x=>x.id==p.id||norm2(x.n)==norm2(p.n))),ids=extra.map(p=>p.id),days=Object.keys(old.closeAt||{}).filter(k=>old.days[k]&&!S.days[k]),gastos=(old.gastos||[]).filter(g=>!S.gastos.some(x=>x.id==g.id));

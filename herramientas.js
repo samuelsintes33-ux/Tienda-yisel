@@ -5,3 +5,4 @@ function rows(){
  const old=S.days[day()]||[];
  return S.P.map(p=>{const o=old.find(r=>r.id==p.id);return{id:p.id,n:p.n,costo:p.costo,venta:o?o.venta:p.venta,ini:o?o.ini:p.t,ent:(o?o.ent:0)+p.e,dev:o?o.dev:0,fin:o?o.fin+p.e:null}}).filter(x=>x.ini+x.ent>0||old.some(r=>r.id==x.id));
 }
+let lastView='';

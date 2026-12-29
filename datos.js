@@ -12,7 +12,7 @@ function save(m){
  render();
 }
 let sub='',hd='',open=false,fopen=false,per='Día',reg=null;
-const VER='0.8.13';
+const VER='0.8.15';
 function take(p,n){const used=[];while(n>0&&p.lots.length){const l=p.lots[0],q=Math.min(n,l.q);if(q)used.push({q,c:l.c});l.q-=q;n-=q;if(!l.q)p.lots.shift()}if(n>0)used.push({q:n,c:p.costo});return used}
 const rateLine=k=>S.rates[k]?`Tasa del ${fdate(k)}: 1 USD = ${S.rates[k]} CUP (elTOQUE o registrada a mano)`:'';
 const usd=(v,r)=>r?`<small>≈ ${(v/r).toFixed(2)} USD</small>`:'';
@@ -77,7 +77,7 @@ function insight(by){const l=Object.entries(by).filter(e=>e[1].u>0).sort((a,b)=>
  const card=(t,e,v)=>`<div class="k"><small>${t}</small><br><b>${esc(e[0])}</b><div class="big">${v}</div></div>`,top=l[0],low=l.at(-1),most=[...l].sort((a,b)=>b[1].u-a[1].u)[0];
  return`<h3>Tus productos</h3><div class="g">${card('🏆 Más ganancia',top,money(top[1].g))+card(low[1].g<0?'⚠️ Con pérdida':'🔻 Menos ganancia',low,money(low[1].g))+card('🔥 Más vendido',most,most[1].u+' unidades')}</div><details class="k"><summary>Ver todos (${l.length})</summary>${l.map(([n,x])=>`<p><b>${esc(n)}</b><br>Vendidos ${x.u} · Ventas ${money(x.v)} · Ganancia ${money(x.g)} (${x.v?Math.round(x.g*100/x.v):0}%)</p>`).join('')}</details>`}
 const opened=new Set;
-function fold(){const icons={Nube:'☁️',Instalar:'📲',Tarjeta:'🪪',Versión:'🔄',Tamaño:'🔠',Acomodo:'🧩',Apariencia:'🎨',Contraseña:'🔒',Quién:'📥',Permisos:'✅',Copia:'💾',Empezar:'🗑️'};
+function fold(){const icons={Nube:'☁️',Instalar:'📲',Tarjeta:'🪪',Versión:'🔄',Tamaño:'🔠',Acomodo:'🧩',Apariencia:'🎨',Contraseña:'🔒',Quién:'📥',Permisos:'✅',Copia:'💾',Borrar:'🗑️'};
  [...app.querySelectorAll(':scope>h3')].forEach(t=>{const key=t.textContent.split(' ')[0],id=t.textContent,d=document.createElement('details');d.className='k set';d.open=opened.has(id);d.innerHTML=`<summary>${icons[key]||'⚙️'} ${esc(id)}</summary>`;t.before(d);let n=t.nextSibling;while(n&&!(n.nodeType==1&&(n.matches('h3,nav,.ov')))){const nx=n.nextSibling;d.append(n);n=nx}t.remove();d.ontoggle=()=>d.open?opened.add(id):opened.delete(id)})}
 const share=()=>`<div class="k"><label>Detalles del cierre<textarea id="note" placeholder="Escribe alguna observación">${esc(S.notes[sel]||'')}</textarea></label><b>Firma del cierre</b><canvas id="sig" aria-label="Espacio para firmar"></canvas><div class="r"><button data-act="clear">Borrar firma</button></div><div class="r"><button data-act="text">Copiar texto</button><button data-act="img">Imagen</button><button class="pr" data-act="pdf">PDF</button></div><textarea id="txt" aria-label="Texto del cierre" hidden readonly></textarea></div>`;
 const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
