@@ -12,7 +12,7 @@ function save(m){
  render();
 }
 let sub='',hd='',open=false,fopen=false,per='Día',reg=null;
-const VER='0.8.15';
+const VER='0.8.16';
 function take(p,n){const used=[];while(n>0&&p.lots.length){const l=p.lots[0],q=Math.min(n,l.q);if(q)used.push({q,c:l.c});l.q-=q;n-=q;if(!l.q)p.lots.shift()}if(n>0)used.push({q:n,c:p.costo});return used}
 const rateLine=k=>S.rates[k]?`Tasa del ${fdate(k)}: 1 USD = ${S.rates[k]} CUP (elTOQUE o registrada a mano)`:'';
 const usd=(v,r)=>r?`<small>≈ ${(v/r).toFixed(2)} USD</small>`:'';

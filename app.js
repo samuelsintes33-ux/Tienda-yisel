@@ -134,7 +134,7 @@ const clean=()=>JSON.stringify({...S,code:undefined,devId:undefined,base:undefin
 async function rpc(fn,body){const r=await fetch(SB+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(25000)});const j=await r.json();if(!r.ok)throw Error(j.message||'Error del servidor');return j}
 const status=()=>!S.code?'Sin código: los datos están solo en este equipo.':syncErr?'⚠️ '+syncErr:S.rev!=S.sent?'⏳ Cambios sin subir a la nube':'☁️ Sincronizado: '+new Date(S.lastSync).toLocaleString('es');
 const paint=()=>{const e=$('#sb');if(!e)return;e.classList.toggle('syncing',busy);e.classList.toggle('err',!!syncErr);e.classList.toggle('pend',!!S.code&&S.rev!=S.sent&&!syncErr);e.title=status()};
-const SHARED=['P','days','mov','log','sign','notes','closeAt','rates','rate','rateAt','gastos','memo','seq','who','dev','edit','pass','fpass','shop','desc','photo','nocat'];
+const SHARED=['reset','P','days','mov','log','sign','notes','closeAt','rates','rate','rateAt','gastos','memo','seq','who','dev','edit','pass','fpass','shop','desc','photo','nocat'];
 const shared=()=>JSON.parse(JSON.stringify(Object.fromEntries(SHARED.map(k=>[k,S[k]]))));
 const isObj=x=>x&&typeof x=='object';
 const same=(a,b)=>a===b||isObj(a)&&isObj(b)&&Object.keys(a).length==Object.keys(b).length&&Object.keys(a).every(k=>same(a[k],b[k]));
@@ -149,7 +149,8 @@ function merge(b,l,r,k){
  return l===undefined?r:l}
 function fixLots(){S.P.forEach(p=>{p.lots=(p.lots||[]).map(x=>({...x}));let n=Math.max(0,p.a+p.t+p.e)-p.lots.reduce((s,x)=>s+x.q,0);if(n>0)p.lots.push({q:n,c:p.costo});else if(n<0)take(p,-n)})}
 let stale=false;
-function apply(remote){const before=shared();let base=S.base,local=before;
+function wiped(t){S.P=S.P.filter(p=>p.id>t);S.closeAt=Object.fromEntries(Object.entries(S.closeAt).filter(([,v])=>v>t));S.days=Object.fromEntries(Object.entries(S.days).filter(([k])=>S.closeAt[k]));S.gastos=S.gastos.filter(x=>x.id>t);S.memo=S.memo.filter(x=>x.id>t);S.mov=[];S.log=[];S.sign={};S.notes={};S.rates={};S.seq=0;S.draft={};['pass','fpass','shop','desc','photo'].forEach(k=>delete S[k]);delete S.base;S.reset=t;stale=true}
+function apply(remote){if(remote.reset&&remote.reset!==S.reset)wiped(remote.reset);const before=shared();let base=S.base,local=before;
  if(!base){base={};local={P:S.P.filter(p=>p.id>1e12),days:Object.fromEntries(Object.entries(S.days).filter(([d])=>S.closeAt[d])),closeAt:S.closeAt,gastos:S.gastos,memo:S.memo};local=JSON.parse(JSON.stringify(local));for(const x in local)if(!Object.keys(local[x]).length)delete local[x]}
  const m=merge(base,local,remote);SHARED.forEach(k=>{if(m[k]!==undefined)S[k]=m[k]});fixLots();S.base=JSON.parse(JSON.stringify(remote));if(!same(before,shared()))stale=true}
 function refresh(){const el=document.activeElement;if(stale&&!form&&!(el&&/INPUT|TEXTAREA|SELECT/.test(el.tagName))){stale=false;render()}}
