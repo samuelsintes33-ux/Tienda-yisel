@@ -1,6 +1,6 @@
 async function load(){
  try{const o=indexedDB.open('micaja',1);o.onupgradeneeded=()=>o.result.createObjectStore('k');db=await req(o);const get=k=>req(db.transaction('k').objectStore('k').get(k));S=await get('s');if(S){const f=await get('photo'),g=await get('sign');if(f!==undefined)S.photo=f||undefined;if(g!==undefined)S.sign=g}}catch(e){db=null}
- S=S||seed();S.size=S.size||16;S.draft=S.draft||{};S.dev=S.dev??true;S.gastos=S.gastos||[];S.memo=S.memo||[];S.bills=S.bills||[];setTimeout(rate,800);S.log=S.log||[];S.notes=S.notes||{};S.closeAt=S.closeAt||{};S.devId=S.devId||Date.now().toString(36)+Math.random().toString(36).slice(2,12);S.rev=S.rev||1;S.sent=S.sent||0;setTimeout(sync,1500);S.mov=S.mov||[];S.seq=S.seq||0;S.sign=S.sign||{};S.who=S.who||'both';S.view=S.view||'grid';S.sort=S.sort||'cat';
+ S=S||seed();S.size=S.size||16;S.draft=S.draft||{};S.dev=S.dev??true;S.gastos=S.gastos||[];S.memo=S.memo||[];if(S.lanMode=='hub'&&NAT)NAT.LanServer.start({key:S.lanKey});setTimeout(()=>backup(true),6000);S.bills=S.bills||[];setTimeout(rate,800);S.log=S.log||[];S.notes=S.notes||{};S.closeAt=S.closeAt||{};S.devId=S.devId||Date.now().toString(36)+Math.random().toString(36).slice(2,12);S.rev=S.rev||1;S.sent=S.sent||0;setTimeout(sync,1500);S.mov=S.mov||[];S.seq=S.seq||0;S.sign=S.sign||{};S.who=S.who||'both';S.view=S.view||'grid';S.sort=S.sort||'cat';
  const sub={1:'Soda',2:'Dulces',3:'Caramelos',4:'Barras',5:'Mixtos',6:'En polvo'};S.P.forEach(p=>p.sub=p.sub??sub[p.id]??'');try{navigator.storage.persist()}catch(e){}
  S.P.forEach(p=>p.lots=p.lots||[{q:Math.max(0,p.a+p.t+p.e),c:p.costo}]);S.rate=S.rate||0;S.rates=S.rates||{};role=S.role||'';tab=role=='v'?'Cierre':role?'Almacén':'';render();
 }
@@ -12,7 +12,7 @@ function save(m){
  render();
 }
 let sub='',hd='',open=false,fopen=false,per='Día',reg=null;
-const VER='0.9.0';
+const VER='0.9.1';
 function take(p,n){const used=[];while(n>0&&p.lots.length){const l=p.lots[0],q=Math.min(n,l.q);if(q)used.push({q,c:l.c});l.q-=q;n-=q;if(!l.q)p.lots.shift()}if(n>0)used.push({q:n,c:p.costo});return used}
 const rateLine=k=>S.rates[k]?`Tasa del ${fdate(k)}: 1 USD = ${S.rates[k]} CUP (elTOQUE o registrada a mano)`:'';
 const usd=(v,r)=>r?`<small>≈ ${(v/r).toFixed(2)} USD</small>`:'';
@@ -63,6 +63,8 @@ function pieces(k){const c=picture(k),n=S.days[k].length;if(n<=22)return[c];cons
 function toPdf(list,name){if(!window.jspdf)return say('No se pudo cargar el creador de PDF.');let d;list.forEach(c=>{const o=c.width>c.height?'l':'p';if(!d)d=new jspdf.jsPDF({unit:'pt',format:[c.width,c.height],orientation:o});else d.addPage([c.width,c.height],o);d.addImage(c.toDataURL('image/png'),'PNG',0,0,c.width,c.height)});give(name,d.output('blob'))}
 const NAT=window.Capacitor?.isNativePlatform?.()?window.Capacitor.Plugins:null;
 async function nativeShare(name,blob){const data=await new Promise(ok=>{const r=new FileReader;r.onload=()=>ok(r.result.split(',')[1]);r.readAsDataURL(blob)});const f=await NAT.Filesystem.writeFile({path:name,data,directory:'CACHE'});try{await NAT.Share.share({title:name,files:[f.uri]})}catch(e){if(!/cancel/i.test(e.message))throw e}}
+async function giveAll(l){if(!NAT){for(const[n,b]of l)await give(n,b);return}
+ try{const files=[];for(const[n,b]of l){const data=await new Promise(ok=>{const r=new FileReader;r.onload=()=>ok(r.result.split(',')[1]);r.readAsDataURL(b)});files.push((await NAT.Filesystem.writeFile({path:n,data,directory:'CACHE'})).uri)}await NAT.Share.share({files})}catch(e){if(!/cancel/i.test(e.message))say('No se pudieron compartir las fotos.')}}
 async function give(name,blob){if(NAT)try{await nativeShare(name,blob);return true}catch(e){say('No se pudo compartir el archivo.');return false}const d=await dlp;try{if(d)await d.save({filename:name,data:blob});else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click()}return true}catch(e){say('No se guardó el archivo.')}}
 function pad(){const c=$('#sig');if(!c)return;const g=c.getContext('2d');c.width=900;c.height=300;g.lineWidth=6;g.lineCap=g.lineJoin='round';g.strokeStyle='#14285a';
  if(S.sign[sel]){const i=new Image;i.onload=()=>g.drawImage(i,0,0,900,300);i.src=S.sign[sel]}

@@ -31,6 +31,10 @@ app.onclick=e=>{
  if(d.edit){form={...p};render();return scrollTo(0,0)}
  if(d.del){if(sure!='del'+p.id){sure='del'+p.id;return render()}S.P=S.P.filter(x=>x!=p);form=null;sure='';return save('Producto borrado. Los cierres anteriores se conservan.')}
  const a=d.act;
+ if(a=='bk')return backup(false);
+ if(a=='hub'){S.lanKey=S.lanKey||String(Math.floor(100000+Math.random()*900000));NAT.LanServer.start({key:S.lanKey,reset:true}).then(()=>{S.lanMode='hub';delete S.lbase;S.lver=0;save('Red activada')}).catch(()=>say('No se pudo crear la red.'));return}
+ if(a=='join'){const ip=$('#lip').value.trim(),k=$('#lkey').value.trim();if(!/^\d+\.\d+\.\d+\.\d+$/.test(ip)||!k)return say('Escribe la dirección y la clave.');if(S.code&&S.rev!=S.sent)return say('Sincroniza primero: hay cambios sin subir.');S.lanMode='client';S.lanIp=ip;S.lanKey=k;delete S.base;delete S.ver;delete S.lbase;S.lver=0;save('Uniéndose a la red…');return setTimeout(sync,300)}
+ if(a=='lanoff'){if(S.lanMode=='client'&&S.rev!=S.sent&&sure!='lan'){sure='lan';return say('Hay cambios sin enviar al principal. Toca otra vez para salir igualmente.')}if(S.lanMode=='hub')NAT.LanServer.stop();delete S.lanMode;delete S.lbase;delete S.lver;sure='';return save('Red desactivada')}
  if(d.choose){const p=S.P.find(x=>x.id==d.choose);$('#rp').value=p.id;$('#chosen').innerHTML=`Elegido: <b>${esc(p.n)}</b>`;app.querySelectorAll('.pi').forEach(x=>x.classList.toggle('on',x===b));return}
  if(a=='osave'&&!$('#rp').value)return say('Elige un producto.');
  if(a=='pass'&&S.pass&&$('#op').value!==S.pass)return say('La contraseña actual no es correcta.');
@@ -76,7 +80,7 @@ app.onclick=e=>{
  if(a=='cats'){S.nocat=!S.nocat;save(S.nocat?'Compartir sin categorías':'Compartir con categorías')}
  if(a=='activate'){const code=$('#code').value.trim();if(!code)return say('Escribe el código.');say('Comprobando…');rpc('activar',{p_codigo:code,p_dispositivo:S.devId}).then(()=>join(code)).catch(e=>{if(/otro equipo/.test(e.message)){form={rec:{code,move:true}};return render()}say(netMsg(e))})}
  if(a=='move')fetchCopy(form.rec.code).catch(e=>say(netMsg(e)));
- if(a=='cloud'){if(!S.code)return say('Activa este equipo en Ajustes, apartado Nube.');if(!navigator.onLine)return say('Sin internet. Se subirá al volver la conexión.');if(busy)return say('Sincronizando…');S.rev++;sync().then(()=>say(status()))}
+ if(a=='cloud'){if(!S.code&&!S.lanMode)return say('Activa este equipo en Ajustes, apartado Nube.');if(!navigator.onLine&&!S.lanMode)return say('Sin internet. Se subirá al volver la conexión.');if(busy)return say('Sincronizando…');S.rev++;sync().then(()=>say(status()))}
  if(a=='now'){if(busy)return say('Sincronizando…');S.rev++;sync().then(()=>say(status()))}
  if(a=='install'){if(installEvt){installEvt.prompt();installEvt=null}else say('Usa la opción del navegador que se explica debajo.')}
  if(a=='nophoto'){delete S.photo;save('Foto quitada')}
@@ -85,12 +89,12 @@ app.onclick=e=>{
  if(a=='fpass'){const v=$('#nf').value;if(v.length<4)return say('Usa al menos 4 caracteres.');S.fpass=v;fopen=true;save('Contraseña de finanzas guardada')}
  if(a=='rate'){const v=+$('#rate').value;if(!(v>0))return say('Escribe una tasa válida.');S.rate=v;S.rates[day()]=v;save('Tasa del dólar: '+v)}
  if(a=='buy'){const x=S.P.find(x=>x.id==form.id),n=+$('#bq').value,c=+$('#bc').value,v=+$('#bv').value;if(!(Number.isInteger(n)&&n>0&&c>=0&&v>=0&&$('#bc').value&&$('#bv').value))return say('Revisa la compra.');x.lots.push({q:n,c});x.a+=n;x.costo=c;x.venta=v;mov('Compra',x,n);form=null;save(`Compra: ${n} de ${x.n}`)}
- if(a=='export'&&S.fpass&&!fopen)return say('Entra primero en Finanzas.');
+ 
  if(a=='unlock'){if($('#pw').value!==S.pass)return say('Contraseña incorrecta.');open=true;render()}
  if(a=='pass'){const v=$('#np').value;if(v.length<4)return say('Usa al menos 4 caracteres.');S.pass=v;open=true;save('Contraseña del almacén guardada')}
  if(a=='clear'){delete S.sign[sel];save('Firma borrada: '+fdate(sel))}
  if(a=='text'){const t=$('#txt');t.value=report(sel).join('\n');t.hidden=false;t.select();try{navigator.clipboard.writeText(t.value).then(()=>say('Texto copiado'),()=>say('Copia el texto del cuadro'))}catch(x){say('Copia el texto del cuadro')}}
- if(a=='img'){const k=sel,l=pieces(k);(async()=>{for(const[n,c]of l.entries())await give(l.length>1?`cierre-${k}-parte${n+1}.png`:`cierre-${k}.png`,await png(c))})()}
+ if(a=='img'){const k=sel,l=pieces(k);Promise.all(l.map(png)).then(b=>giveAll(b.map((x,n)=>[l.length>1?`cierre-${k}-parte${n+1}.png`:`cierre-${k}.png`,x])))}
  if(a=='pdf')toPdf(pieces(sel),`cierre-${sel}.pdf`);
  if(a=='ipdf')shareImg(true);
  if(a=='new'){form={};render()}
@@ -103,7 +107,7 @@ app.onclick=e=>{
  if(a=='close'){const{list,bad,blank}=read();if(bad)return say('Hay cantidades incorrectas. Revísalas.');
   if(blank&&sure!='close'){sure='close';b.textContent='Confirmar cierre';return say(`${blank} sin contar: se tomarán como sin ventas. Pulsa otra vez para confirmar.`)}
   const old=S.days[cd()]||[];list.forEach(x=>{const p=S.P.find(y=>y.id==x.id),o=old.find(r=>r.id==x.id);p.a+=x.dev-(o?o.dev:0);if(o?.used)p.lots.unshift(...o.used.map(l=>({...l})));x.used=take(p,x.ini+x.ent-x.dev-x.fin);x.cg=x.used.reduce((s,l)=>s+l.q*l.c,0);p.t=x.fin;p.e=0});
-  S.mov=S.mov.filter(m=>!(m.type=='Venta'&&m.day==cd()));list.forEach(x=>{const n=x.ini+x.ent-x.dev-x.fin;if(n>0)mov('Venta',x,n,{day:cd(),cost:x.cg/n,price:x.venta})});S.days[cd()]=[...list,...old.filter(o=>!list.some(x=>x.id==o.id))];sure='';S.draft={};delete S.sign[cd()];S.rates[cd()]=S.rate;S.closeAt[cd()]=Date.now();sel=cd();month=new Date;tab='Calendario';save('Cierre guardado')}
+  S.mov=S.mov.filter(m=>!(m.type=='Venta'&&m.day==cd()));list.forEach(x=>{const n=x.ini+x.ent-x.dev-x.fin;if(n>0)mov('Venta',x,n,{day:cd(),cost:x.cg/n,price:x.venta})});S.days[cd()]=[...list,...old.filter(o=>!list.some(x=>x.id==o.id))];sure='';S.draft={};delete S.sign[cd()];S.rates[cd()]=S.rate;S.closeAt[cd()]=Date.now();sel=cd();month=new Date;tab='Calendario';save('Cierre guardado');S.bkDay='';setTimeout(()=>backup(true),1500)}
  if(a=='dev'){S.dev=!S.dev;save('Devoluciones cambiadas')}
  if(a=='perm'){S.edit=!S.edit;save('Permiso cambiado')}
  if(a=='export'){const at=Date.now();give(`gestor-respaldo-${day()}.json`,new Blob([clean()],{type:'application/json'})).then(ok=>{if(ok){S.backupAt=at;save('Copia de seguridad guardada')}})}
@@ -157,9 +161,9 @@ let saved={};
 function store(){const t=db.transaction('k','readwrite'),o=t.objectStore('k'),{photo,sign,...core}=S;o.put(core,'s');
  const now={photo:photo||'',sign:JSON.stringify(sign||{})};for(const k in now)if(now[k]!==saved[k])o.put(k=='photo'?now[k]:sign||{},k);const done=()=>saved=now;t.addEventListener('complete',done);return t}
 const put=()=>{try{store()}catch(e){}};
-const clean=()=>JSON.stringify({...S,code:undefined,devId:undefined,base:undefined,ver:undefined});
+const clean=()=>JSON.stringify({...S,code:undefined,devId:undefined,lanMode:undefined,lanIp:undefined,lanKey:undefined,lbase:undefined,lver:undefined,base:undefined,ver:undefined});
 async function rpc(fn,body){const r=await fetch(SB+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(25000)});const j=await r.json();if(!r.ok)throw Error(j.message||'Error del servidor');return j}
-const status=()=>!S.code?'Sin código: los datos están solo en este equipo.':syncErr?'⚠️ '+syncErr:S.rev!=S.sent?'⏳ Cambios sin subir a la nube':'☁️ Sincronizado: '+new Date(S.lastSync).toLocaleString('es');
+const status=()=>!S.code&&!S.lanMode?'Sin código: los datos están solo en este equipo.':syncErr?'⚠️ '+syncErr:S.rev!=S.sent?'⏳ Cambios sin subir a la nube':'☁️ Sincronizado: '+new Date(S.lastSync).toLocaleString('es');
 const paint=()=>{const e=$('#sb');if(!e)return;e.classList.toggle('syncing',busy);e.classList.toggle('err',!!syncErr);e.classList.toggle('pend',!!S.code&&S.rev!=S.sent&&!syncErr);e.title=status()};
 const SHARED=['reset','bills','closer','pick','quick','P','days','mov','log','sign','notes','closeAt','rates','rate','rateAt','gastos','memo','seq','who','dev','edit','pass','fpass','shop','desc','photo','nocat'];
 const shared=()=>JSON.parse(JSON.stringify(Object.fromEntries(SHARED.map(k=>[k,S[k]]))));
@@ -176,32 +180,32 @@ function merge(b,l,r,k){
  return l===undefined?r:l}
 function fixLots(){S.P.forEach(p=>{p.lots=(p.lots||[]).map(x=>({...x}));let n=Math.max(0,p.a+p.t+p.e)-p.lots.reduce((s,x)=>s+x.q,0);if(n>0)p.lots.push({q:n,c:p.costo});else if(n<0)take(p,-n)})}
 let stale=false;
-function wiped(t){S.P=S.P.filter(p=>p.id>t);S.bills=(S.bills||[]).filter(b=>b.id>t);S.closeAt=Object.fromEntries(Object.entries(S.closeAt).filter(([,v])=>v>t));S.days=Object.fromEntries(Object.entries(S.days).filter(([k])=>S.closeAt[k]));S.gastos=S.gastos.filter(x=>x.id>t);S.memo=S.memo.filter(x=>x.id>t);S.mov=[];S.log=[];S.sign={};S.notes={};S.rates={};S.seq=0;S.draft={};['pass','fpass','shop','desc','photo'].forEach(k=>delete S[k]);delete S.base;S.reset=t;stale=true}
-function apply(remote){if(remote.reset&&remote.reset!==S.reset)wiped(remote.reset);const before=shared();let base=S.base,local=before;
- if(!base){base={};local={P:S.P.filter(p=>p.id>1e12),days:Object.fromEntries(Object.entries(S.days).filter(([d])=>S.closeAt[d])),closeAt:S.closeAt,gastos:S.gastos,memo:S.memo};local=JSON.parse(JSON.stringify(local));for(const x in local)if(!Object.keys(local[x]).length)delete local[x]}
- const m=merge(base,local,remote);SHARED.forEach(k=>{if(m[k]!==undefined)S[k]=m[k]});if(S.base!==undefined||base.closeAt)oneClose(base,before,remote);fixLots();S.base=JSON.parse(JSON.stringify(remote));if(!same(before,shared()))stale=true}
+function wiped(t){S.P=S.P.filter(p=>p.id>t);S.bills=(S.bills||[]).filter(b=>b.id>t);S.closeAt=Object.fromEntries(Object.entries(S.closeAt).filter(([,v])=>v>t));S.days=Object.fromEntries(Object.entries(S.days).filter(([k])=>S.closeAt[k]));S.gastos=S.gastos.filter(x=>x.id>t);S.memo=S.memo.filter(x=>x.id>t);S.mov=[];S.log=[];S.sign={};S.notes={};S.rates={};S.seq=0;S.draft={};['pass','fpass','shop','desc','photo'].forEach(k=>delete S[k]);delete S.base;delete S.lbase;S.reset=t;stale=true}
+function apply(remote,bk='base'){if(remote.reset&&remote.reset!==S.reset)wiped(remote.reset);const before=shared();let base=S[bk],local=before;
+ if(!base){base={};local={P:S.P.filter(p=>p.id>1e12),days:Object.fromEntries(Object.entries(S.days).filter(([d])=>S.closeAt[d])),closeAt:S.closeAt,gastos:S.gastos,memo:S.memo};local=JSON.parse(JSON.stringify(local));for(const k of['P','gastos','memo'])if(local[k])local[k]=local[k].filter(x=>!(remote[k]||[]).some(y=>y.id==x.id));for(const d in local.days||{})if(remote.days?.[d]){delete local.days[d];delete local.closeAt[d]}for(const x in local)if(!Object.keys(local[x]).length)delete local[x]}
+ const m=merge(base,local,remote);SHARED.forEach(k=>{if(m[k]!==undefined)S[k]=m[k]});if(S[bk]!==undefined||base.closeAt)oneClose(base,before,remote);fixLots();S[bk]=JSON.parse(JSON.stringify(remote));if(!same(before,shared()))stale=true}
 function refresh(){const el=document.activeElement;if(stale&&!form&&!(el&&/INPUT|TEXTAREA|SELECT/.test(el.tagName))){stale=false;render()}}
-async function sync(){if(!S||!S.code||busy||!navigator.onLine)return paint();busy=true;const changed=S.rev!=S.sent;if(changed)paint();const r=S.rev;
- const call=data=>rpc('sincronizar',{p_codigo:S.code,p_dispositivo:S.devId,p_version:S.ver||0,p_datos:data});
- try{for(let i=0;i<3;i++){const got=await call(null);if(got.datos){apply(got.datos);S.ver=got.version}else if(!got.version){S.ver=0;delete S.base}
-   const mine=shared();if(S.base&&same(mine,S.base))break;const w=await call(mine);if(w.ok){S.ver=w.version;S.base=mine;break}}
-  S.sent=r;S.lastSync=Date.now();syncErr='';put()}catch(e){syncErr=netMsg(e)}
- busy=false;paint();refresh()}
+async function sync(){const lan=S&&S.lanMode&&NAT,cloud=S&&S.code&&S.lanMode!='client'&&navigator.onLine;if(!S||!(lan||cloud)||busy)return paint();busy=true;const changed=S.rev!=S.sent;if(changed)paint();const r=S.rev;let err='';
+ for(const ch of [lan&&'l',cloud&&'c'].filter(Boolean)){const bk=ch=='l'?'lbase':'base',vk=ch=='l'?'lver':'ver';
+  const call=data=>ch=='l'?lanCall(S[vk]||0,data):rpc('sincronizar',{p_codigo:S.code,p_dispositivo:S.devId,p_version:S[vk]||0,p_datos:data});
+  try{for(let i=0;i<3;i++){const got=await call(null);if(got.datos){apply(got.datos,bk);S[vk]=got.version}else if(!got.version){S[vk]=0;delete S[bk]}
+    const mine=shared();if(S[bk]&&same(mine,S[bk]))break;const w=await call(mine);if(w.ok){S[vk]=w.version;S[bk]=mine;break}}}catch(e){err=ch=='l'?'No se pudo conectar con el equipo principal. '+(e.message||''):netMsg(e)}}
+ syncErr=err;if(!err){S.sent=r;S.lastSync=Date.now()}put();busy=false;paint();refresh()}
 setInterval(()=>{if(!document.hidden){sync();refresh()}},12000);addEventListener('focus',sync);addEventListener('online',sync);document.addEventListener('visibilitychange',()=>S&&sync());
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e});
-const cloudBox=()=>`<h3>Nube</h3>${S.code?`<p><b>Equipo activado</b><br>Código terminado en ${esc(S.code.slice(-4))}<br>${esc(status())}</p><div class="opts"><button data-act="check">🔍 Verificar conexión</button><button class="pr" data-act="now">Sincronizar ahora</button><button data-act="unlink">${sure=='unlink'?'Tocar otra vez para quitarlo':'Cambiar o quitar código'}</button></div><p id="chk"></p>`:'<p>Escribe el código de este equipo.</p><div class="r"><input type="text" id="code" placeholder="GT-XXXX-XXXX-XXXX" aria-label="Código"><button class="pr" data-act="activate">Activar</button></div>'}<h3>Instalar la aplicación</h3><p><button data-act="install">📲 Instalar en este equipo</button></p><small>Computadora (Chrome o Edge): icono de instalar en la barra de direcciones. Android: menú ⋮, Instalar aplicación. iPhone: Compartir, Añadir a pantalla de inicio.</small><h3>Tarjeta de presentación</h3><label>Nombre de la tienda<input type="text" id="shop" value="${esc(S.shop||'')}"></label><label>Descripción corta<input type="text" id="desc" value="${esc(S.desc||'')}"></label><label>Foto<input type="file" id="photo" accept="image/*"></label>${S.photo?`<p><img src="${esc(S.photo)}" alt="Foto de la tienda" style="max-width:100%;max-height:160px;border-radius:14px"></p><button data-act="nophoto">Quitar foto</button>`:''}`;
+const cloudBox=()=>lanBox()+`<h3>Respaldo</h3><p>${NAT?'Se guarda solo cada día en Documentos/GestorDeTienda.':'Guarda una copia de los datos.'}</p><button data-act="bk">Guardar copia ahora</button>`+`<h3>Nube</h3>${S.code?`<p><b>Equipo activado</b><br>Código terminado en ${esc(S.code.slice(-4))}<br>${esc(status())}</p><div class="opts"><button data-act="check">🔍 Verificar conexión</button><button class="pr" data-act="now">Sincronizar ahora</button><button data-act="unlink">${sure=='unlink'?'Tocar otra vez para quitarlo':'Cambiar o quitar código'}</button></div><p id="chk"></p>`:'<p>Escribe el código de este equipo.</p><div class="r"><input type="text" id="code" placeholder="GT-XXXX-XXXX-XXXX" aria-label="Código"><button class="pr" data-act="activate">Activar</button></div>'}<h3>Instalar la aplicación</h3><p><button data-act="install">📲 Instalar en este equipo</button></p><small>Computadora (Chrome o Edge): icono de instalar en la barra de direcciones. Android: menú ⋮, Instalar aplicación. iPhone: Compartir, Añadir a pantalla de inicio.</small><h3>Tarjeta de presentación</h3><label>Nombre de la tienda<input type="text" id="shop" value="${esc(S.shop||'')}"></label><label>Descripción corta<input type="text" id="desc" value="${esc(S.desc||'')}"></label><label>Foto<input type="file" id="photo" accept="image/*"></label>${S.photo?`<p><img src="${esc(S.photo)}" alt="Foto de la tienda" style="max-width:100%;max-height:160px;border-radius:14px"></p><button data-act="nophoto">Quitar foto</button>`:''}`;
 const loadImg=src=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>ok(i);i.onerror=no;i.src=src});
 const png=c=>new Promise(ok=>c.toBlob(ok));
 async function cardImg(){if(!S.photo)return;const img=await loadImg(S.photo),[p1,p2]=themes[S.theme],ih=Math.min(1080,Math.round(1080*img.height/img.width)),[c,g]=sheet(1080,ih+170),sh=img.width*ih/1080;
  g.drawImage(img,0,(img.height-sh)/2,img.width,sh,0,0,1080,ih);g.box(0,ih,1080,170,p1);g.box(0,ih,1080,6,p2);g.put(S.shop||'Nuestra tienda',540,ih+82,54,'#fff',1,'center',1000);g.put(S.desc||'',540,ih+132,30,'#dbe7ff',0,'center',1000);give('tarjeta.png',await png(c))}
-async function shareImg(pdf){const pages=[];const[p1,p2]=themes[S.theme],tones=['#173a6a','#0f6e6a','#8a3b12','#5b2a86','#9c1b41'],g0=groups();
+async function shareImg(pdf){const pages=[],files=[];const[p1,p2]=themes[S.theme],tones=['#173a6a','#0f6e6a','#8a3b12','#5b2a86','#9c1b41'],g0=groups();
  const list=S.nocat?[['',Object.values(g0).flat().sort((a,b)=>a.n.localeCompare(b.n))]]:Object.entries(g0),parts=[[]],total=list.reduce((s,[c,l])=>s+l.length*78+(c?64:0),0),cap=Math.ceil(total/Math.max(1,Math.ceil(total/1700)))+142;let used=0;
  list.forEach(([cat,l],t)=>{let head=true;l.forEach(p=>{if(used+(head&&cat?142:78)>cap){parts.push([]);used=0;head=true}if(head&&cat){parts.at(-1).push({cat,col:tones[t%5]});used+=64}head=false;parts.at(-1).push({p,col:tones[t%5]});used+=78})});
  for(const[k,items]of parts.entries()){const H=190+items.reduce((s,x)=>s+(x.cat?64:78),0)+70,[c,g]=sheet(1080,H);
   g.box(0,0,1080,184,p1);g.box(0,184,1080,6,p2);g.put(S.shop||'Productos disponibles',48,74,52,'#fff',1,'left',980);g.put(S.desc||'',48,120,28,'#fff',0,'left',980);g.put('Listado actualizado · '+new Date().toLocaleDateString('es',{day:'numeric',month:'long',year:'numeric'}),48,160,25,'#dbe7ff');
   let y=190,n=0;items.forEach(x=>{if(x.cat){g.box(0,y,1080,60,x.col);g.put(x.cat.toUpperCase(),48,y+41,30,'#fff',1);y+=64;n=0}else{g.box(0,y,1080,78,x.col+(n++%2?'0d':'1f'));g.box(0,y,10,78,x.col);g.put(x.p.n,48,y+50,32,'#14182b',1,'left',750);g.put(money(x.p.venta),1032,y+50,34,x.col,1,'right');y+=78}});
   g.put('Precios en pesos cubanos',48,y+45,22,'#8a93a5');if(parts.length>1)g.put(`Parte ${k+1} de ${parts.length}`,1032,y+45,22,'#8a93a5',1,'right');
-  if(pdf)pages.push(c);else await give(parts.length>1?`inventario-${k+1}.png`:'inventario.png',await png(c))}if(pdf)toPdf(pages,'inventario.pdf')}
+  if(pdf)pages.push(c);else files.push([parts.length>1?`inventario-${k+1}.png`:'inventario.png',await png(c)])}if(pdf)toPdf(pages,'inventario.pdf');else await giveAll(files)}
 const netMsg=e=>e instanceof TypeError||e.name=='TimeoutError'?'No hay conexión con la nube. Inténtalo otra vez.':e.message;
 async function fetchCopy(code){await rpc('recuperar',{p_codigo:code,p_dispositivo:S.devId});return join(code)}
 function join(code){S.code=code;S.ver=0;delete S.base;form=null;save('Equipo activado. Sincronizando…');setTimeout(sync,200)}
@@ -249,9 +253,11 @@ function cartSave(){const l=cartItems();if(!l.length||l.some(i=>!Number.isIntege
  l.forEach(i=>{const p=S.P.find(p=>p.id==i.id);p.lots.push({q:i.q,c:i.c});p.a+=i.q;p.costo=i.c;mov('Compra',p,i.q,{bill:b.id});b.items.push({...i,n:p.n})});S.bills.unshift(b);form=null;save(`Compra guardada: ${l.length} productos`)}
 const billSum=b=>b.items.reduce((s,i)=>s+i.q*i.c,0);
 const billList=()=>role!='d'?'':`<h3>Facturas de compra</h3><div class="g">${S.bills.map(b=>`<div class="k" data-d="${day(new Date(b.id))}" data-f="${esc(norm(b.items.map(i=>i.n).join(' ')))}"><b>${hhmm(b.id)}${b.void?' · ANULADA':''}</b>${b.items.map(i=>`<br>${esc(i.n)}: ${i.q} × ${money(i.c)} = ${money(i.q*i.c)}`).join('')}<br><b>Total ${money(billSum(b))}</b> ${b.rate?`<small>≈ ${(billSum(b)/b.rate).toFixed(2)} USD</small>`:''}<div class="r"><button data-bimg="${b.id}">Compartir imagen</button>${b.void?'':`<button data-bvoid="${b.id}">${sure=='b'+b.id?'Confirmar anulación':'Anular'}</button>`}</div></div>`).join('')||'<p>Aún no hay compras.</p>'}</div>`;
-async function billImg(b){const H=150+b.items.length*70+150,[c,g]=sheet(1080,H);g.box(0,0,1080,130,'#173a6a');g.put('FACTURA DE COMPRA'+(b.void?' (ANULADA)':''),40,60,38,'#fff',1);g.put(hhmm(b.id),40,104,26,'#cfe0f7');
- b.items.forEach((i,k)=>{const y=140+k*70;g.box(0,y,1080,68,k%2?'#e8f0fb':'#f7faff');g.put(i.n,40,y+43,28,'#10203a',1,'left',560);g.put(`${i.q} × ${money(i.c)}`,800,y+43,24,'#10203a',0,'right');g.put(money(i.q*i.c),1040,y+43,28,'#10203a',1,'right')});
- const y=150+b.items.length*70;g.box(0,y,1080,120,'#173a6a');g.put('TOTAL',40,y+70,32,'#fff',1);g.put(money(billSum(b)),1040,y+58,40,'#fff',1,'right');if(b.rate)g.put(`≈ ${(billSum(b)/b.rate).toFixed(2)} USD · tasa ${b.rate}`,1040,y+98,24,'#cfe0f7',0,'right');give(`compra-${day(new Date(b.id))}.png`,await png(c))}
+async function billImg(b){const files=[],m=Math.ceil(b.items.length/22);
+ for(let n=0;n<m;n++){const l=b.items.slice(n*22,n*22+22),end=n==m-1,[c,g]=sheet(1080,150+l.length*70+(end?150:30));g.box(0,0,1080,130,'#173a6a');g.put('FACTURA DE COMPRA'+(b.void?' (ANULADA)':''),40,60,38,'#fff',1);g.put(hhmm(b.id)+(m>1?` · Hoja ${n+1} de ${m}`:''),40,104,26,'#cfe0f7');
+  l.forEach((i,k)=>{const y=140+k*70;g.box(0,y,1080,68,k%2?'#e8f0fb':'#f7faff');g.put(i.n,40,y+43,28,'#10203a',1,'left',560);g.put(`${i.q} × ${money(i.c)}`,800,y+43,24,'#10203a',0,'right');g.put(money(i.q*i.c),1040,y+43,28,'#10203a',1,'right')});
+  if(end){const y=150+l.length*70;g.box(0,y,1080,120,'#173a6a');g.put('TOTAL',40,y+70,32,'#fff',1);g.put(money(billSum(b)),1040,y+58,40,'#fff',1,'right');if(b.rate)g.put(`≈ ${(billSum(b)/b.rate).toFixed(2)} USD · tasa ${b.rate}`,1040,y+98,24,'#cfe0f7',0,'right')}
+  files.push([`compra-${day(new Date(b.id))}${m>1?'-'+(n+1):''}.png`,await png(c)])}await giveAll(files)}
 // anular compras y envíos
 const canVoid=m=>!m.void&&['Compra','Envío a tienda'].includes(m.type);
 function voidCheck(m){const p=S.P.find(p=>p.id==m.id);return p&&(m.type=='Compra'?p.a:p.t+p.e)>=m.q}
@@ -260,6 +266,14 @@ const seek='<input type="search" id="ps" class="ps" placeholder="🔎 Buscar pro
 const tagp=n=>`data-pick data-name="${esc(norm(n))}"`;
 const picker=()=>`${seek}<input type="hidden" id="rp"><div class="plist">${S.P.map(p=>`<button class="pi" data-choose="${p.id}" ${tagp(p.n)}><b>${esc(p.n)}</b><small>Tienda ${p.t+p.e} · Almacén ${p.a}</small></button>`).join('')||'<p>Primero crea los productos.</p>'}</div><p id="chosen">Toca un producto para elegirlo.</p>`;
 const oldPw=(id,has)=>has?`<label>Contraseña actual<input type="password" id="${id}"></label>`:'';
+async function backup(auto){if(!NAT){if(!auto)give(`gestor-respaldo-${day()}.json`,new Blob([clean()],{type:'application/json'}));return}
+ if(auto&&S.bkDay==day())return;const n=(S.bkNum||0)+1,path=`GestorDeTienda/respaldos/${day()}/respaldo-${String(n).padStart(3,'0')}-${day()}-${role=='d'?'almacen':'tienda'}.json`,o={path,data:clean(),encoding:'utf8',recursive:true};
+ try{try{await NAT.Filesystem.writeFile({...o,directory:'DOCUMENTS'})}catch(e){await NAT.Filesystem.writeFile({...o,directory:'EXTERNAL'})}S.bkNum=n;S.bkDay=day();S.backupAt=Date.now();put();$('#rem')?.remove();if(!auto)say('Copia guardada: '+path)}catch(e){if(!auto)say('No se pudo guardar la copia.')}}
+// red Wi-Fi sin internet
+async function lanCall(S_v,data){const r=await NAT.CapacitorHttp.request({url:`http://${S.lanMode=='hub'?'127.0.0.1':S.lanIp}:8787/s?k=${S.lanKey}&v=${S_v}`,method:data?'POST':'GET',data:data?JSON.stringify(data):undefined,headers:{'Content-Type':'text/plain'},connectTimeout:6000,readTimeout:20000,responseType:'text'});
+ if(r.status!=200)throw Error(r.status==403?'La clave de la red no es correcta.':'El equipo principal no respondió.');const t=String(r.data),i=t.indexOf('\n'),j=t.indexOf('\n',i+1),rest=t.slice(j+1);return{ok:t.slice(0,i)=='ok',version:+t.slice(i+1,j),datos:rest?JSON.parse(rest):null}}
+function lanBox(){if(!NAT)return'';if(S.lanMode=='hub')setTimeout(()=>NAT.LanServer.ips().then(r=>{const e=$('#ips');if(e)e.textContent=r.ips||'activa la zona Wi-Fi'}),50);
+ return`<h3>Wi-Fi sin internet</h3>${S.lanMode=='hub'?`<p><b>Este es el equipo principal.</b><br>Dirección: <b id="ips">…</b><br>Clave: <b>${esc(S.lanKey)}</b></p><p>Deja la app abierta.</p><button data-act="lanoff">Dejar de ser principal</button>`:S.lanMode=='client'?`<p>Conectado al principal ${esc(S.lanIp)}.<br>${esc(status())}</p><button data-act="lanoff">Salir de la red</button>`:'<button class="pr" data-act="hub">Este es el equipo principal</button><p>O únete a uno:</p><label>Dirección del principal<input type="text" id="lip" placeholder="192.168.43.1"></label><label>Clave<input type="number" id="lkey"></label><button data-act="join">Unirme</button>'}`}
 let kb;addEventListener('focusin',e=>{if(e.target.matches('input:not([type=date]),textarea')){clearTimeout(kb);document.body.classList.add('typing');setTimeout(()=>document.activeElement==e.target&&e.target.scrollIntoView({block:'center',behavior:'smooth'}),300)}});
 addEventListener('focusout',()=>kb=setTimeout(()=>document.body.classList.remove('typing'),350));
 load();
