@@ -25,6 +25,7 @@ jobs:
           npm install
           mkdir www && cp *.html *.css *.png manifest.json base.js datos.js herramientas.js vistas.js app.js jspdf.umd.min.js www/
           npx cap add android
+          bash lan.sh
           VER=$(grep -ho "const VER='[0-9.]*'" *.js | head -1 | cut -d"'" -f2)
           echo "VER=$VER" >> $GITHUB_ENV
           sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"$VER\"/" android/app/build.gradle
