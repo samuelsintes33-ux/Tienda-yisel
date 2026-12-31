@@ -32,9 +32,10 @@ app.onclick=e=>{
  if(d.del){if(sure!='del'+p.id){sure='del'+p.id;return render()}S.P=S.P.filter(x=>x!=p);form=null;sure='';return save('Producto borrado. Los cierres anteriores se conservan.')}
  const a=d.act;
  if(a=='bk')return backup(false);
- if(a=='hub'){S.lanKey=S.lanKey||String(Math.floor(100000+Math.random()*900000));NAT.LanServer.start({key:S.lanKey,reset:true}).then(()=>{S.lanMode='hub';delete S.lbase;S.lver=0;save('Red activada')}).catch(()=>say('No se pudo crear la red.'));return}
- if(a=='join'){const ip=$('#lip').value.trim(),k=$('#lkey').value.trim();if(!/^\d+\.\d+\.\d+\.\d+$/.test(ip)||!k)return say('Escribe la dirección y la clave.');if(S.code&&S.rev!=S.sent)return say('Sincroniza primero: hay cambios sin subir.');S.lanMode='client';S.lanIp=ip;S.lanKey=k;delete S.base;delete S.ver;delete S.lbase;S.lver=0;save('Uniéndose a la red…');return setTimeout(sync,300)}
- if(a=='lanoff'){if(S.lanMode=='client'&&S.rev!=S.sent&&sure!='lan'){sure='lan';return say('Hay cambios sin enviar al principal. Toca otra vez para salir igualmente.')}if(S.lanMode=='hub')NAT.LanServer.stop();delete S.lanMode;delete S.lbase;delete S.lver;sure='';return save('Red desactivada')}
+ if(a=='hub'){const typed=$('#hkey')?.value.trim();if(typed&&typed.length<4)return say('La clave necesita al menos 4 números.');S.lanKey=typed||S.lanKey||String(Math.floor(100000+Math.random()*900000));NAT.LanServer.start({key:S.lanKey,reset:true}).then(()=>{S.lanMode='hub';delete S.lbase;S.lver=0;save('Red activada')}).catch(()=>say('No se pudo crear la red.'));return}
+ if(a=='join'){const ip=$('#lip').value.trim(),k=$('#lkey').value.trim();if(!/^\d+\.\d+\.\d+\.\d+$/.test(ip)||!k)return say('Escribe la dirección y la clave.');return joinHub(ip,k)}
+ if(a=='find')return findHub();
+ if(a=='lanoff'){if(S.lanMode=='hub')NAT.LanServer.stop();delete S.lanMode;delete S.lbase;delete S.lver;sure='';return save('Red desactivada')}
  if(d.choose){const p=S.P.find(x=>x.id==d.choose);$('#rp').value=p.id;$('#chosen').innerHTML=`Elegido: <b>${esc(p.n)}</b>`;app.querySelectorAll('.pi').forEach(x=>x.classList.toggle('on',x===b));return}
  if(a=='osave'&&!$('#rp').value)return say('Elige un producto.');
  if(a=='pass'&&S.pass&&$('#op').value!==S.pass)return say('La contraseña actual no es correcta.');
@@ -161,36 +162,64 @@ let saved={};
 function store(){const t=db.transaction('k','readwrite'),o=t.objectStore('k'),{photo,sign,...core}=S;o.put(core,'s');
  const now={photo:photo||'',sign:JSON.stringify(sign||{})};for(const k in now)if(now[k]!==saved[k])o.put(k=='photo'?now[k]:sign||{},k);const done=()=>saved=now;t.addEventListener('complete',done);return t}
 const put=()=>{try{store()}catch(e){}};
-const clean=()=>JSON.stringify({...S,code:undefined,devId:undefined,lanMode:undefined,lanIp:undefined,lanKey:undefined,lbase:undefined,lver:undefined,base:undefined,ver:undefined});
+const clean=()=>JSON.stringify({...S,code:undefined,devId:undefined,snap:undefined,known:undefined,synced:undefined,lanMode:undefined,lanIp:undefined,lanKey:undefined,lbase:undefined,lver:undefined,base:undefined,ver:undefined});
 async function rpc(fn,body){const r=await fetch(SB+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(25000)});const j=await r.json();if(!r.ok)throw Error(j.message||'Error del servidor');return j}
 const status=()=>!S.code&&!S.lanMode?'Sin código: los datos están solo en este equipo.':syncErr?'⚠️ '+syncErr:S.rev!=S.sent?'⏳ Cambios sin subir a la nube':'☁️ Sincronizado: '+new Date(S.lastSync).toLocaleString('es');
 const paint=()=>{const e=$('#sb');if(!e)return;e.classList.toggle('syncing',busy);e.classList.toggle('err',!!syncErr);e.classList.toggle('pend',!!S.code&&S.rev!=S.sent&&!syncErr);e.title=status()};
-const SHARED=['reset','bills','closer','pick','quick','P','days','mov','log','sign','notes','closeAt','rates','rate','rateAt','gastos','memo','seq','who','dev','edit','pass','fpass','shop','desc','photo','nocat'];
+const SHARED=['ops','done','reset','bills','closer','pick','quick','P','days','mov','log','sign','notes','closeAt','rates','rate','rateAt','gastos','memo','seq','who','dev','edit','pass','fpass','shop','desc','photo','nocat'];
 const shared=()=>JSON.parse(JSON.stringify(Object.fromEntries(SHARED.map(k=>[k,S[k]]))));
 const isObj=x=>x&&typeof x=='object';
 const same=(a,b)=>a===b||isObj(a)&&isObj(b)&&Object.keys(a).length==Object.keys(b).length&&Object.keys(a).every(k=>same(a[k],b[k]));
 const keyOf=x=>x.num&&x.type?x.t+'|'+x.num+'|'+x.type:x.m&&x.t?x.t+'|'+x.m:x.id;
 const keyed=a=>Array.isArray(a)&&a.every(x=>isObj(x)&&keyOf(x)!==undefined);
-// mezcla de tres vías: base común, este equipo, nube
-function merge(b,l,r,k){
- if(same(l,b))return r;if(same(r,b))return l;
- if(keyed(l)&&keyed(r)){const map=a=>new Map((keyed(a)?a:[]).map(x=>[keyOf(x),x])),B=map(b),L=map(l),R=map(r),out=[...new Set([...L.keys(),...R.keys()])].map(i=>merge(B.get(i),L.get(i),R.get(i))).filter(x=>x!==undefined);if(k=='mov'||k=='log')out.sort((x,y)=>y.t-x.t);return out}
- if(isObj(l)&&isObj(r)&&!Array.isArray(l)&&!Array.isArray(r)){const o={};new Set([...Object.keys(l),...Object.keys(r)]).forEach(x=>{const v=merge(b?.[x],l[x],r[x],x);if(v!==undefined)o[x]=v});return o}
- if(['a','t','e','seq'].includes(k)&&typeof l=='number'&&typeof r=='number')return r+l-(b||0);
- return l===undefined?r:l}
+// historial de cambios: cada guardado se anota como una operación con identificador único
+const copy=o=>JSON.parse(JSON.stringify(o));
+function diff(a,b,k){if(same(a,b))return;
+ if(Array.isArray(b)&&b.length+(a?.length||0)&&keyed(b)&&keyed(a||[])){const A=new Map((a||[]).map(x=>[keyOf(x),x])),B=new Set(b.map(keyOf)),d={add:[],del:[...A.keys()].filter(i=>!B.has(i)),mod:[]};b.forEach(x=>{const i=keyOf(x);if(!A.has(i))d.add.push(x);else{const c=diff(A.get(i),x);if(c)d.mod.push([i,c])}});return d}
+ if(isObj(b)&&!Array.isArray(b)&&(a===undefined||isObj(a)&&!Array.isArray(a))){const o={};new Set([...Object.keys(a||{}),...Object.keys(b)]).forEach(x=>{const c=b[x]===undefined?{x:1}:diff(a?.[x],b[x],x);if(c)o[x]=c});return{o}}
+ return['a','t','e','seq'].includes(k)&&typeof b=='number'?{n:b-(a||0)}:{v:b}}
+function patch(x,d){if('v'in d)return copy(d.v===undefined?null:d.v);if('n'in d)return(x||0)+d.n;
+ if(d.add){const m=new Map(d.mod),gone=new Set(d.del),out=(x||[]).filter(i=>!gone.has(keyOf(i))).map(i=>m.has(keyOf(i))?patch(i,m.get(keyOf(i))):i),has=new Set(out.map(keyOf));return[...d.add.filter(i=>!has.has(keyOf(i))).map(copy),...out]}
+ const o={...(x||{})};for(const k in d.o){if(d.o[k].x)delete o[k];else o[k]=patch(o[k],d.o[k])}return o}
+function record(){const now=shared();delete now.ops;delete now.done;if(!S.snap){S.snap=now;return}
+ const d=diff(S.snap,now);if(!d)return;const op={id:S.devId+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),ts:Date.now(),d,was:{}};
+ for(const k in d.o.closeAt?.o||{})op.was[k]=S.snap.closeAt?.[k]||0;
+ S.ops=[...(S.ops||[]),op].slice(-300);S.done=[...(S.done||[]),op.id].slice(-5000);S.snap=now}
+// lo de la nube o del principal + mis cambios que todavía no tiene
+function receive(remote){record();const mine=S.ops||[],synced=S.synced;
+ if(remote.reset&&remote.reset!==S.reset)wiped(remote.reset);
+ let st=copy(remote);const done=new Set(st.done||[]),ops=st.ops||[];
+ const missing=st.done||!synced?mine.filter(o=>!done.has(o.id)&&!(remote.reset&&o.ts<remote.reset)).sort((a,b)=>a.ts-b.ts):[];
+ for(const op of missing){done.add(op.id);ops.push(op);
+  if(Object.entries(op.was).some(([k,v])=>st.closeAt?.[k]&&st.closeAt[k]!==v))continue;
+  st=patch(st,op.d)}
+ st.done=[...done].slice(-5000);st.ops=ops.slice(-300);
+ const before=JSON.stringify(S.P)+JSON.stringify(S.days)+JSON.stringify(S.memo);
+ SHARED.forEach(k=>{if(st[k]!==undefined&&st[k]!==null)S[k]=st[k];else if(!['reset'].includes(k))delete S[k]});
+ S.mov=(S.mov||[]).sort((a,b)=>b.t-a.t);S.log=(S.log||[]).sort((a,b)=>b.t-a.t);
+ const d=seed();for(const k of['P','days','mov','log','gastos','memo','bills'])S[k]=S[k]||d[k]||(k=='days'?{}:[]);for(const k of['sign','notes','closeAt','rates'])S[k]=S[k]||{};S.seq=S.seq||0;
+ fixLots();S.snap=shared();delete S.snap.ops;delete S.snap.done;S.synced=true;
+ if(before!==JSON.stringify(S.P)+JSON.stringify(S.days)+JSON.stringify(S.memo))stale=true;return missing.length}
 function fixLots(){S.P.forEach(p=>{p.lots=(p.lots||[]).map(x=>({...x}));let n=Math.max(0,p.a+p.t+p.e)-p.lots.reduce((s,x)=>s+x.q,0);if(n>0)p.lots.push({q:n,c:p.costo});else if(n<0)take(p,-n)})}
 let stale=false;
-function wiped(t){S.P=S.P.filter(p=>p.id>t);S.bills=(S.bills||[]).filter(b=>b.id>t);S.closeAt=Object.fromEntries(Object.entries(S.closeAt).filter(([,v])=>v>t));S.days=Object.fromEntries(Object.entries(S.days).filter(([k])=>S.closeAt[k]));S.gastos=S.gastos.filter(x=>x.id>t);S.memo=S.memo.filter(x=>x.id>t);S.mov=[];S.log=[];S.sign={};S.notes={};S.rates={};S.seq=0;S.draft={};['pass','fpass','shop','desc','photo'].forEach(k=>delete S[k]);delete S.base;delete S.lbase;S.reset=t;stale=true}
-function apply(remote,bk='base'){if(remote.reset&&remote.reset!==S.reset)wiped(remote.reset);const before=shared();let base=S[bk],local=before;
- if(!base){base={};local={P:S.P.filter(p=>p.id>1e12),days:Object.fromEntries(Object.entries(S.days).filter(([d])=>S.closeAt[d])),closeAt:S.closeAt,gastos:S.gastos,memo:S.memo};local=JSON.parse(JSON.stringify(local));for(const k of['P','gastos','memo'])if(local[k])local[k]=local[k].filter(x=>!(remote[k]||[]).some(y=>y.id==x.id));for(const d in local.days||{})if(remote.days?.[d]){delete local.days[d];delete local.closeAt[d]}for(const x in local)if(!Object.keys(local[x]).length)delete local[x]}
- const m=merge(base,local,remote);SHARED.forEach(k=>{if(m[k]!==undefined)S[k]=m[k]});if(S[bk]!==undefined||base.closeAt)oneClose(base,before,remote);fixLots();S[bk]=JSON.parse(JSON.stringify(remote));if(!same(before,shared()))stale=true}
+function wiped(t){S.ops=(S.ops||[]).filter(o=>o.ts>t);S.done=S.ops.map(o=>o.id);S.draft={};S.known={};S.reset=t;stale=true}
 function refresh(){const el=document.activeElement;if(stale&&!form&&!(el&&/INPUT|TEXTAREA|SELECT/.test(el.tagName))){stale=false;render()}}
-async function sync(){const lan=S&&S.lanMode&&NAT,cloud=S&&S.code&&S.lanMode!='client'&&navigator.onLine;if(!S||!(lan||cloud)||busy)return paint();busy=true;const changed=S.rev!=S.sent;if(changed)paint();const r=S.rev;let err='';
- for(const ch of [lan&&'l',cloud&&'c'].filter(Boolean)){const bk=ch=='l'?'lbase':'base',vk=ch=='l'?'lver':'ver';
-  const call=data=>ch=='l'?lanCall(S[vk]||0,data):rpc('sincronizar',{p_codigo:S.code,p_dispositivo:S.devId,p_version:S[vk]||0,p_datos:data});
-  try{for(let i=0;i<3;i++){const got=await call(null);if(got.datos){apply(got.datos,bk);S[vk]=got.version}else if(!got.version){S[vk]=0;delete S[bk]}
-    const mine=shared();if(S[bk]&&same(mine,S[bk]))break;const w=await call(mine);if(w.ok){S[vk]=w.version;S[bk]=mine;break}}}catch(e){err=ch=='l'?'No se pudo conectar con el equipo principal. '+(e.message||''):netMsg(e)}}
+async function sync(){const lan=S&&S.lanMode&&NAT,cloud=S&&S.code&&S.lanMode!='client'&&navigator.onLine;if(!S)return;record();if(!(lan||cloud)||busy)return paint();busy=true;const changed=S.rev!=S.sent;if(changed)paint();const r=S.rev;let err='';S.known=S.known||{};
+ for(const ch of [lan&&'l',cloud&&'c'].filter(Boolean)){const vk=ch=='l'?'lver':'ver';
+  const call=(v,data)=>ch=='l'?lanCall(v,data):rpc('sincronizar',{p_codigo:S.code,p_dispositivo:S.devId,p_version:v,p_datos:data});
+  try{for(let i=0;i<3;i++){record();let got=await call(S[vk]||0,null);const k=new Set(S.known[ch]||[]),pend=(S.done||[]).some(id=>!k.has(id));
+    if(!got.datos&&got.version){if(!pend&&S.synced)break;got=await call(-1,null)}
+    let push=!got.version;if(got.datos){push=receive(got.datos)>0;S[vk]=got.version;S.known[ch]=got.datos.done||[]}else S[vk]=0;
+    if(!push){S.known[ch]=S.done||[];break}
+    record();const mine=shared(),w=await call(S[vk],mine);if(w.ok){S[vk]=w.version;S.known[ch]=mine.done||[];S.synced=true;break}}}catch(e){err=ch=='l'?'No se pudo conectar con el equipo principal. '+(e.message||''):netMsg(e)}}
  syncErr=err;if(!err){S.sent=r;S.lastSync=Date.now()}put();busy=false;paint();refresh()}
+async function findHub(){const key=$('#lkey').value.trim();if(key.length<4)return say('Escribe la clave del equipo.');S.lanKey=key;put();say('Buscando el equipo principal…');
+ const own=((await NAT.LanServer.ips()).ips||'').split(' o ').filter(Boolean);
+ for(const ip of own){const base=ip.slice(0,ip.lastIndexOf('.')+1),list=Array.from({length:254},(_,i)=>base+(i+1)).filter(x=>x!=ip);
+  for(let i=0;i<list.length;i+=32){const found=(await Promise.all(list.slice(i,i+32).map(async x=>{try{const r=await NAT.CapacitorHttp.request({url:`http://${x}:8787/s?k=${key}&v=0`,method:'GET',connectTimeout:1500,readTimeout:3000,responseType:'text'});return{x,s:r.status}}catch(e){return null}}))).find(f=>f&&(f.s==200||f.s==403));
+   if(found){if(found.s==403)return say('Encontré un principal, pero la clave no coincide.');return joinHub(found.x,key)}}}
+ say('No encontré el principal. Conéctate a su zona Wi-Fi y apaga los datos móviles.')}
+function joinHub(ip,key){S.lanMode='client';S.lanIp=ip;S.lanKey=key;S.lver=0;if(S.known)delete S.known.l;save('Conectando con el principal…');setTimeout(sync,300)}
 setInterval(()=>{if(!document.hidden){sync();refresh()}},12000);addEventListener('focus',sync);addEventListener('online',sync);document.addEventListener('visibilitychange',()=>S&&sync());
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e});
 const cloudBox=()=>lanBox()+`<h3>Respaldo</h3><p>${NAT?'Se guarda solo cada día en Documentos/GestorDeTienda.':'Guarda una copia de los datos.'}</p><button data-act="bk">Guardar copia ahora</button>`+`<h3>Nube</h3>${S.code?`<p><b>Equipo activado</b><br>Código terminado en ${esc(S.code.slice(-4))}<br>${esc(status())}</p><div class="opts"><button data-act="check">🔍 Verificar conexión</button><button class="pr" data-act="now">Sincronizar ahora</button><button data-act="unlink">${sure=='unlink'?'Tocar otra vez para quitarlo':'Cambiar o quitar código'}</button></div><p id="chk"></p>`:'<p>Escribe el código de este equipo.</p><div class="r"><input type="text" id="code" placeholder="GT-XXXX-XXXX-XXXX" aria-label="Código"><button class="pr" data-act="activate">Activar</button></div>'}<h3>Instalar la aplicación</h3><p><button data-act="install">📲 Instalar en este equipo</button></p><small>Computadora (Chrome o Edge): icono de instalar en la barra de direcciones. Android: menú ⋮, Instalar aplicación. iPhone: Compartir, Añadir a pantalla de inicio.</small><h3>Tarjeta de presentación</h3><label>Nombre de la tienda<input type="text" id="shop" value="${esc(S.shop||'')}"></label><label>Descripción corta<input type="text" id="desc" value="${esc(S.desc||'')}"></label><label>Foto<input type="file" id="photo" accept="image/*"></label>${S.photo?`<p><img src="${esc(S.photo)}" alt="Foto de la tienda" style="max-width:100%;max-height:160px;border-radius:14px"></p><button data-act="nophoto">Quitar foto</button>`:''}`;
@@ -273,7 +302,7 @@ async function backup(auto){if(!NAT){if(!auto)give(`gestor-respaldo-${day()}.jso
 async function lanCall(S_v,data){const r=await NAT.CapacitorHttp.request({url:`http://${S.lanMode=='hub'?'127.0.0.1':S.lanIp}:8787/s?k=${S.lanKey}&v=${S_v}`,method:data?'POST':'GET',data:data?JSON.stringify(data):undefined,headers:{'Content-Type':'text/plain'},connectTimeout:6000,readTimeout:20000,responseType:'text'});
  if(r.status!=200)throw Error(r.status==403?'La clave de la red no es correcta.':'El equipo principal no respondió.');const t=String(r.data),i=t.indexOf('\n'),j=t.indexOf('\n',i+1),rest=t.slice(j+1);return{ok:t.slice(0,i)=='ok',version:+t.slice(i+1,j),datos:rest?JSON.parse(rest):null}}
 function lanBox(){if(!NAT)return'';if(S.lanMode=='hub')setTimeout(()=>NAT.LanServer.ips().then(r=>{const e=$('#ips');if(e)e.textContent=r.ips||'activa la zona Wi-Fi'}),50);
- return`<h3>Wi-Fi sin internet</h3>${S.lanMode=='hub'?`<p><b>Este es el equipo principal.</b><br>Dirección: <b id="ips">…</b><br>Clave: <b>${esc(S.lanKey)}</b></p><p>Deja la app abierta.</p><button data-act="lanoff">Dejar de ser principal</button>`:S.lanMode=='client'?`<p>Conectado al principal ${esc(S.lanIp)}.<br>${esc(status())}</p><button data-act="lanoff">Salir de la red</button>`:'<button class="pr" data-act="hub">Este es el equipo principal</button><p>O únete a uno:</p><label>Dirección del principal<input type="text" id="lip" placeholder="192.168.43.1"></label><label>Clave<input type="number" id="lkey"></label><button data-act="join">Unirme</button>'}`}
+ return`<h3>Wi-Fi sin internet</h3>${S.lanMode=='hub'?`<p><b>Este es el equipo principal.</b><br>Dirección: <b id="ips">…</b><br>Clave: <b>${esc(S.lanKey)}</b></p><p>Deja la app abierta.</p><button data-act="lanoff">Dejar de ser principal</button>`:S.lanMode=='client'?`<p>Conectado al principal ${esc(S.lanIp)}.<br>${esc(status())}</p><button data-act="lanoff">Salir de la red</button>`:`<label>Clave del equipo (la misma en todos)<input type="number" id="hkey" value="${esc(S.lanKey||'')}"></label><button class="pr" data-act="hub">Ser el principal</button><p>O conéctate a otro. Apaga los datos móviles.</p><label>Clave del equipo<input type="number" id="lkey" value="${esc(S.lanKey||'')}"></label><button class="pr" data-act="find">🔎 Buscar principal</button><details><summary>Escribir la dirección a mano</summary><label>Dirección<input type="text" id="lip" value="${esc(S.lanIp||'')}"></label><button data-act="join">Unirme</button></details>`}`}
 let kb;addEventListener('focusin',e=>{if(e.target.matches('input:not([type=date]),textarea')){clearTimeout(kb);document.body.classList.add('typing');setTimeout(()=>document.activeElement==e.target&&e.target.scrollIntoView({block:'center',behavior:'smooth'}),300)}});
 addEventListener('focusout',()=>kb=setTimeout(()=>document.body.classList.remove('typing'),350));
 load();

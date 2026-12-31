@@ -1,18 +1,18 @@
 async function load(){
  try{const o=indexedDB.open('micaja',1);o.onupgradeneeded=()=>o.result.createObjectStore('k');db=await req(o);const get=k=>req(db.transaction('k').objectStore('k').get(k));S=await get('s');if(S){const f=await get('photo'),g=await get('sign');if(f!==undefined)S.photo=f||undefined;if(g!==undefined)S.sign=g}}catch(e){db=null}
- S=S||seed();S.size=S.size||16;S.draft=S.draft||{};S.dev=S.dev??true;S.gastos=S.gastos||[];S.memo=S.memo||[];if(S.lanMode=='hub'&&NAT)NAT.LanServer.start({key:S.lanKey});setTimeout(()=>backup(true),6000);S.bills=S.bills||[];setTimeout(rate,800);S.log=S.log||[];S.notes=S.notes||{};S.closeAt=S.closeAt||{};S.devId=S.devId||Date.now().toString(36)+Math.random().toString(36).slice(2,12);S.rev=S.rev||1;S.sent=S.sent||0;setTimeout(sync,1500);S.mov=S.mov||[];S.seq=S.seq||0;S.sign=S.sign||{};S.who=S.who||'both';S.view=S.view||'grid';S.sort=S.sort||'cat';
+ S=S||seed();S.size=S.size||16;S.draft=S.draft||{};S.dev=S.dev??true;S.gastos=S.gastos||[];S.memo=S.memo||[];S.ops=S.ops||[];S.done=S.done||[];if(S.ver!==undefined||S.lver!==undefined)S.synced=true;record();if(S.lanMode=='hub'&&NAT)NAT.LanServer.start({key:S.lanKey});setTimeout(()=>backup(true),6000);S.bills=S.bills||[];setTimeout(rate,800);S.log=S.log||[];S.notes=S.notes||{};S.closeAt=S.closeAt||{};S.devId=S.devId||Date.now().toString(36)+Math.random().toString(36).slice(2,12);S.rev=S.rev||1;S.sent=S.sent||0;setTimeout(sync,1500);S.mov=S.mov||[];S.seq=S.seq||0;S.sign=S.sign||{};S.who=S.who||'both';S.view=S.view||'grid';S.sort=S.sort||'cat';
  const sub={1:'Soda',2:'Dulces',3:'Caramelos',4:'Barras',5:'Mixtos',6:'En polvo'};S.P.forEach(p=>p.sub=p.sub??sub[p.id]??'');try{navigator.storage.persist()}catch(e){}
  S.P.forEach(p=>p.lots=p.lots||[{q:Math.max(0,p.a+p.t+p.e),c:p.costo}]);S.rate=S.rate||0;S.rates=S.rates||{};role=S.role||'';tab=role=='v'?'Cierre':role?'Almacén':'';render();
 }
 function save(m){
- S.rev++;syncErr='';setTimeout(sync,3000);
+ S.rev++;syncErr='';setTimeout(sync,3000);record();
  S.log.unshift({t:Date.now(),who:role=='d'?'Dueña':'Vendedora',m});S.log=S.log.slice(0,1000);
  const fail=()=>say('No se pudo guardar en este equipo. Exporta un respaldo.');
  try{const x=store();x.oncomplete=()=>say(m);x.onerror=fail}catch(e){fail()}
  render();
 }
 let sub='',hd='',open=false,fopen=false,per='Día',reg=null;
-const VER='0.9.1';
+const VER='0.9.2';
 function take(p,n){const used=[];while(n>0&&p.lots.length){const l=p.lots[0],q=Math.min(n,l.q);if(q)used.push({q,c:l.c});l.q-=q;n-=q;if(!l.q)p.lots.shift()}if(n>0)used.push({q:n,c:p.costo});return used}
 const rateLine=k=>S.rates[k]?`Tasa del ${fdate(k)}: 1 USD = ${S.rates[k]} CUP (elTOQUE o registrada a mano)`:'';
 const usd=(v,r)=>r?`<small>≈ ${(v/r).toFixed(2)} USD</small>`:'';
