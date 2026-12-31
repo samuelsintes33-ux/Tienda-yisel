@@ -5,8 +5,8 @@ public class LanServer {
   public static synchronized void start(File file,String k,boolean reset) throws IOException {
     store=file;key=k;if(reset)store.delete();
     if(server!=null&&!server.isClosed())return;
-    server=new ServerSocket(8787);
-    new Thread(()->{while(!server.isClosed()){try{Socket s=server.accept();new Thread(()->handle(s)).start();}catch(IOException e){}}}).start();
+    final ServerSocket ss=new ServerSocket(8787);server=ss;
+    new Thread(()->{while(!ss.isClosed()){try{Socket s=ss.accept();new Thread(()->handle(s)).start();}catch(IOException e){}}}).start();
   }
   public static synchronized void stop(){try{if(server!=null)server.close();}catch(IOException e){}server=null;}
   private static String line(InputStream in) throws IOException {StringBuilder b=new StringBuilder();int c;while((c=in.read())>=0&&c!='\n'){if(c!='\r')b.append((char)c);if(b.length()>2000)break;}return b.toString();}
