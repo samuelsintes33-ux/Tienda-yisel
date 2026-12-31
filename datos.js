@@ -12,7 +12,7 @@ function save(m){
  render();
 }
 let sub='',hd='',open=false,fopen=false,per='Día',reg=null;
-const VER='0.8.17';
+const VER='0.9.0';
 function take(p,n){const used=[];while(n>0&&p.lots.length){const l=p.lots[0],q=Math.min(n,l.q);if(q)used.push({q,c:l.c});l.q-=q;n-=q;if(!l.q)p.lots.shift()}if(n>0)used.push({q:n,c:p.costo});return used}
 const rateLine=k=>S.rates[k]?`Tasa del ${fdate(k)}: 1 USD = ${S.rates[k]} CUP (elTOQUE o registrada a mano)`:'';
 const usd=(v,r)=>r?`<small>≈ ${(v/r).toFixed(2)} USD</small>`:'';
@@ -36,7 +36,7 @@ const tools=()=>`${memoBox()}<div class="k"><div id="scr" aria-live="polite">${e
 function calc(){const w=+$('#w').value,f=$('#wf').value,t=$('#wt').value,pr=+$('#wp').value,a=+$('#ca').value,r=+$('#rate').value;
  $('#wr').innerHTML=w?`<b>${fmt(w*UNITS[f]/UNITS[t])}</b> ${t}`+(pr?`<br>Total a cobrar: <b>${fmt(w*pr)} $</b>`:''):'';
  $('#cr').innerHTML=a&&r?`Si son pesos: <b>${fmt(a/r)} USD</b><br>Si son dólares: <b>${fmt(a*r)} CUP</b>`:''}
-async function updates(){if(!reg)return say('Las actualizaciones funcionan en la app instalada desde tu sitio web.');
+async function updates(){if(NAT){say('Buscando…');try{const r=await(await fetch('https://api.github.com/repos/samuelsintes33-ux/Tienda-yisel/releases/latest',{signal:AbortSignal.timeout(20000)})).json(),a=r.assets?.find(x=>x.name.endsWith('.apk'));if(!a||r.tag_name=='v'+VER)return say('Ya tienes la última versión.');say(`Descargando ${r.tag_name}. Instálala encima, sin desinstalar.`);window.open(a.browser_download_url,'_system')}catch(e){say('Sin conexión. Inténtalo más tarde.')}return}if(!reg)return say('Las actualizaciones funcionan en la app instalada desde tu sitio web.');
  try{await reg.update();const w=reg.installing||reg.waiting;if(!w)return say('Ya tienes la última versión.');
   const go=()=>{if(w.state=='installed'){navigator.serviceWorker.oncontrollerchange=()=>location.reload();w.postMessage('skip')}};w.onstatechange=go;go()}catch(e){say('Sin conexión. Inténtalo más tarde.')}}
 const dlp=window.claude?.use?claude.use('downloads').catch(()=>null):Promise.resolve(null);
@@ -61,7 +61,9 @@ function picture(k){const cat=r=>S.P.find(p=>p.id==r.id)?.cat||'General',rows=[.
 function pieces(k){const c=picture(k),n=S.days[k].length;if(n<=22)return[c];const m=Math.ceil(n/22),per=Math.ceil(n/m);
  return Array.from({length:m},(_,i)=>{const y=212+52*per*i,end=i==m-1?c.height:212+52*per*(i+1),[a,g]=sheet(c.width,212+end-y);g.drawImage(c,0,0,c.width,212,0,0,c.width,212);g.drawImage(c,0,y,c.width,end-y,0,212,c.width,end-y);g.put(`Hoja ${i+1} de ${m}`,c.width/2,124,20,'#fff',0,'center');return a})}
 function toPdf(list,name){if(!window.jspdf)return say('No se pudo cargar el creador de PDF.');let d;list.forEach(c=>{const o=c.width>c.height?'l':'p';if(!d)d=new jspdf.jsPDF({unit:'pt',format:[c.width,c.height],orientation:o});else d.addPage([c.width,c.height],o);d.addImage(c.toDataURL('image/png'),'PNG',0,0,c.width,c.height)});give(name,d.output('blob'))}
-async function give(name,blob){const d=await dlp;try{if(d)await d.save({filename:name,data:blob});else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click()}return true}catch(e){say('No se guardó el archivo.')}}
+const NAT=window.Capacitor?.isNativePlatform?.()?window.Capacitor.Plugins:null;
+async function nativeShare(name,blob){const data=await new Promise(ok=>{const r=new FileReader;r.onload=()=>ok(r.result.split(',')[1]);r.readAsDataURL(blob)});const f=await NAT.Filesystem.writeFile({path:name,data,directory:'CACHE'});try{await NAT.Share.share({title:name,files:[f.uri]})}catch(e){if(!/cancel/i.test(e.message))throw e}}
+async function give(name,blob){if(NAT)try{await nativeShare(name,blob);return true}catch(e){say('No se pudo compartir el archivo.');return false}const d=await dlp;try{if(d)await d.save({filename:name,data:blob});else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click()}return true}catch(e){say('No se guardó el archivo.')}}
 function pad(){const c=$('#sig');if(!c)return;const g=c.getContext('2d');c.width=900;c.height=300;g.lineWidth=6;g.lineCap=g.lineJoin='round';g.strokeStyle='#14285a';
  if(S.sign[sel]){const i=new Image;i.onload=()=>g.drawImage(i,0,0,900,300);i.src=S.sign[sel]}
  let last=null,mid;const at=e=>{const r=c.getBoundingClientRect();return[(e.clientX-r.left)*900/r.width,(e.clientY-r.top)*300/r.height]};

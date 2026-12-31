@@ -1,5 +1,6 @@
 app.oninput=e=>{const t=e.target,row=t.closest('[data-row]');
  if(t.id=='cdate'){cdate=t.value>day()?'':t.value;return render()}
+ if(t.id=='ps'){app.querySelectorAll('.box [data-pick]').forEach(x=>x.hidden=!norm(t.value).split(' ').every(w=>x.dataset.name.includes(w)));return}
  if(t.id=='cq'){app.querySelectorAll('[data-cart]').forEach(x=>x.hidden=!x.dataset.name.includes(norm(t.value)));return}
  if('qty'in t.dataset||'cost'in t.dataset)return cartTotal();
  if(t.id=='q')q=t.value;if(t.id=='note'){S.notes[sel]=t.value;S.rev++;put()}if(t.id=='shop'||t.id=='desc'){S[t.id]=t.value;S.rev++;put();if($('#inv'))$('#inv').value=invText()}if(t.id=='photo'&&t.files[0]){const u=URL.createObjectURL(t.files[0]);loadImg(u).then(i=>{const k=Math.min(1,800/i.width),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);S.photo=c.toDataURL('image/jpeg',.8);URL.revokeObjectURL(u);save('Foto guardada')}).catch(()=>say('No se pudo leer esa imagen.'))}if(t.id=='hd')hd=t.value;
@@ -30,6 +31,10 @@ app.onclick=e=>{
  if(d.edit){form={...p};render();return scrollTo(0,0)}
  if(d.del){if(sure!='del'+p.id){sure='del'+p.id;return render()}S.P=S.P.filter(x=>x!=p);form=null;sure='';return save('Producto borrado. Los cierres anteriores se conservan.')}
  const a=d.act;
+ if(d.choose){const p=S.P.find(x=>x.id==d.choose);$('#rp').value=p.id;$('#chosen').innerHTML=`Elegido: <b>${esc(p.n)}</b>`;app.querySelectorAll('.pi').forEach(x=>x.classList.toggle('on',x===b));return}
+ if(a=='osave'&&!$('#rp').value)return say('Elige un producto.');
+ if(a=='pass'&&S.pass&&$('#op').value!==S.pass)return say('La contraseña actual no es correcta.');
+ if(a=='fpass'&&S.fpass&&$('#of').value!==S.fpass)return say('La contraseña actual de finanzas no es correcta.');
  if(d.step){const e=b.closest('[data-cart]').querySelector('[data-qty]');e.value=Math.max(0,(+e.value||0)+ +d.step)||'';return cartTotal()}
  if(a=='cart'){form={cart:1};return render()}
  if(a=='csave')return cartSave();
@@ -65,7 +70,7 @@ app.onclick=e=>{
  if(a=='min'){const x=S.P.find(p=>p.id==form.id),v=+$('#min').value;if(!(v>=0))return say('Cantidad no válida.');x.min=v;save('Aviso de existencias guardado: '+x.n)}
  if(a=='adjust')adjust();
  if(a=='iopen'){form={share:1};return render()}
- if(a=='icopy'||a=='ishare'){const t=$('#inv');if(a=='ishare'&&navigator.share)navigator.share({text:t.value}).catch(()=>say('Copia el texto para compartirlo.'));else{t.select();try{navigator.clipboard.writeText(t.value).then(()=>say('Inventario copiado'),()=>say('Copia el texto del cuadro'))}catch(x){say('Copia el texto del cuadro')}}}
+ if(a=='icopy'||a=='ishare'){const t=$('#inv');if(a=='ishare'&&NAT){NAT.Share.share({text:t.value}).catch(()=>{});return}if(a=='ishare'&&navigator.share)navigator.share({text:t.value}).catch(()=>say('Copia el texto para compartirlo.'));else{t.select();try{navigator.clipboard.writeText(t.value).then(()=>say('Inventario copiado'),()=>say('Copia el texto del cuadro'))}catch(x){say('Copia el texto del cuadro')}}}
  if(a=='iimg')shareImg();
  if(a=='icard')cardImg();
  if(a=='cats'){S.nocat=!S.nocat;save(S.nocat?'Compartir sin categorías':'Compartir con categorías')}
@@ -124,13 +129,13 @@ function win(){
  if(form.notes){title='📝 Notas';body=noteList()}
  else if('note' in form){title=form.note?'Editar nota':'Nota nueva';body=noteEdit()}
  else if(form.cart){title='🛒 Compra';body=cartBody()}
- else if(form.fix){title='Corregir '+fdate(form.fix);body=S.days[form.fix].map(x=>`<div class="k"><b>${esc(x.n)}</b><br><small>Inicio ${x.ini}, entró ${x.ent}</small><label>Quedaban<input type="number" data-fx="${x.id}" value="${x.fin}"></label></div>`).join('')+'<label>Motivo (obligatorio)<input type="text" id="why"></label><p><button class="pr" data-act="fixsave">Guardar corrección</button></p>'}
+ else if(form.fix){title='Corregir '+fdate(form.fix);body=seek+S.days[form.fix].map(x=>`<div class="k" ${tagp(x.n)}><b>${esc(x.n)}</b><br><small>Inicio ${x.ini}, entró ${x.ent}</small><label>Quedaban<input type="number" data-fx="${x.id}" value="${x.fin}"></label></div>`).join('')+'<label>Motivo (obligatorio)<input type="text" id="why"></label><p><button class="pr" data-act="fixsave">Guardar corrección</button></p>'}
  else if(form.gasto){title='➕ Gasto del negocio';body=`<label>¿En qué se gastó?<input type="text" id="gd"></label><label>Importe<input type="number" id="gm"></label><label>Fecha<input type="date" id="gf" value="${day()}"></label><p><button class="pr" data-act="gsave">Guardar gasto</button></p>`}
- else if(form.own){title='🛍️ Retiro para mí';body=`<label>Producto<select id="rp">${S.P.map(p=>`<option value="${p.id}">${esc(p.n)}</option>`).join('')}</select></label><label>¿De dónde lo tomó?<select id="aw"><option>tienda</option><option>almacén</option></select></label><label>Cantidad<input type="number" id="aq"></label><label>Motivo<input type="text" id="an"></label><input type="hidden" id="at" value="Retiro propio"><p><button class="pr" data-act="osave">Registrar retiro</button></p>`}
+ else if(form.own){title='🛍️ Retiro para mí';body=`${picker()}<label>¿De dónde lo tomó?<select id="aw"><option>tienda</option><option>almacén</option></select></label><label>Cantidad<input type="number" id="aq"></label><label>Motivo<input type="text" id="an"></label><input type="hidden" id="at" value="Retiro propio"><p><button class="pr" data-act="osave">Registrar retiro</button></p>`}
  else if(form.rec){title='☁️ Recuperar datos';body='<p>Este código está en otro equipo. Al traerlo aquí se cargarán sus datos de la nube y el otro dejará de subir.</p><p><button class="pr" data-act="move">Traer el código a este equipo</button></p>'}
  else if(form.share){title='📤 Compartir inventario';body=`<label>Título<input type="text" id="shop" value="${esc(S.shop||'')}" placeholder="Productos disponibles"></label><p><button data-act="cats">${S.nocat?'Sin categorías':'Con categorías'}: tocar para cambiar</button></p><textarea id="inv" aria-label="Inventario para compartir" style="height:40vh" readonly>${esc(invText())}</textarea><div class="r"><button data-act="icopy">Copiar</button><button data-act="iimg">Imagen</button><button data-act="ipdf">PDF</button>${S.photo?'<button data-act="icard">Tarjeta</button>':''}<button class="pr" data-act="ishare">Compartir</button></div>`}
  else if(form.tools){title='🧰 Herramientas';body=tools()}
- else if(form.low){title='⚠️ Se agotan';body=S.P.filter(isLow).map(p=>`<div class="k"><b>${esc(p.n)}</b><br>En almacén: <b>${p.a}</b><br><button data-det="${p.id}">Ver producto</button></div>`).join('')||'<p>No hay productos por agotarse.</p>'}
+ else if(form.low){title='⚠️ Se agotan';body=seek+S.P.filter(isLow).map(p=>`<div class="k" ${tagp(p.n)}><b>${esc(p.n)}</b><br>En almacén: <b>${p.a}</b><br><button data-det="${p.id}">Ver producto</button></div>`).join('')||'<p>No hay productos por agotarse.</p>'}
  else if(form.in){const p=S.P.find(p=>p.id==form.in);title=p.n;body=`<div class="k">En tienda: <div class="big">${p.t+p.e}</div>Precio ${money(p.venta)}${hideBtn(p)}${S.who!='d'?`<label>Cantidad que entra<input type="number" id="n${p.id}"></label><p><button class="pr" data-in="${p.id}">Dar entrada</button></p>`:''}</div>`}
  else if(form.buy){title='Compra de '+form.n;body=[['bq','Cantidad comprada',''],['bc','Costo de cada uno',form.costo],['bv','Precio de venta',form.venta]].map(([k,l,v])=>`<label>${l}<input type="number" id="${k}" value="${v}"></label>`).join('')+'<p><button class="pr" data-act="buy">Guardar compra</button></p>'}
  else if(form.det){title=x.n;body=detail()}
@@ -251,7 +256,11 @@ async function billImg(b){const H=150+b.items.length*70+150,[c,g]=sheet(1080,H);
 const canVoid=m=>!m.void&&['Compra','Envío a tienda'].includes(m.type);
 function voidCheck(m){const p=S.P.find(p=>p.id==m.id);return p&&(m.type=='Compra'?p.a:p.t+p.e)>=m.q}
 function voidMov(m){const p=S.P.find(p=>p.id==m.id);if(m.type=='Compra'){let n=m.q;for(let i=p.lots.length-1;i>=0&&n;i--)if(p.lots[i].c==m.cost){const q=Math.min(n,p.lots[i].q);p.lots[i].q-=q;n-=q}p.lots=p.lots.filter(l=>l.q>0);p.a-=m.q;fixLots()}else{p.e-=m.q;p.a+=m.q}m.void=true;mov('Anulación de '+(m.type=='Compra'?'compra':'envío'),p,m.q)}
+const seek='<input type="search" id="ps" class="ps" placeholder="🔎 Buscar producto" aria-label="Buscar producto">';
+const tagp=n=>`data-pick data-name="${esc(norm(n))}"`;
+const picker=()=>`${seek}<input type="hidden" id="rp"><div class="plist">${S.P.map(p=>`<button class="pi" data-choose="${p.id}" ${tagp(p.n)}><b>${esc(p.n)}</b><small>Tienda ${p.t+p.e} · Almacén ${p.a}</small></button>`).join('')||'<p>Primero crea los productos.</p>'}</div><p id="chosen">Toca un producto para elegirlo.</p>`;
+const oldPw=(id,has)=>has?`<label>Contraseña actual<input type="password" id="${id}"></label>`:'';
 let kb;addEventListener('focusin',e=>{if(e.target.matches('input:not([type=date]),textarea')){clearTimeout(kb);document.body.classList.add('typing');setTimeout(()=>document.activeElement==e.target&&e.target.scrollIntoView({block:'center',behavior:'smooth'}),300)}});
 addEventListener('focusout',()=>kb=setTimeout(()=>document.body.classList.remove('typing'),350));
 load();
-navigator.serviceWorker?.register('sw.js').then(r=>reg=r).catch(()=>{});
+if(!window.Capacitor)navigator.serviceWorker?.register('sw.js').then(r=>reg=r).catch(()=>{});
