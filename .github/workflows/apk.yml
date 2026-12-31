@@ -1,0 +1,42 @@
+name: Crear APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      KS_PASS: ${{ secrets.KEYSTORE_PASS }}
+      KS_B64: ${{ secrets.KEYSTORE_B64 }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Comprobar la firma
+        run: test -n "$KS_B64" && test -n "$KS_PASS"
+      - name: Preparar el proyecto
+        run: |
+          npm install
+          mkdir www && cp *.html *.css *.png manifest.json base.js datos.js herramientas.js vistas.js app.js jspdf.umd.min.js www/
+          npx cap add android
+          VER=$(grep -ho "const VER='[0-9.]*'" *.js | head -1 | cut -d"'" -f2)
+          echo "VER=$VER" >> $GITHUB_ENV
+          sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/; s/versionName \"1.0\"/versionName \"$VER\"/" android/app/build.gradle
+          R=android/app/src/main/res
+          rm -rf $R/mipmap-anydpi-v26
+          for d in $R/mipmap-*; do cp icon-512.png $d/ic_launcher.png; cp icon-512.png $d/ic_launcher_round.png; rm -f $d/ic_launcher_foreground.png; done
+      - name: Compilar y firmar
+        run: |
+          (cd android && ./gradlew assembleRelease)
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          echo "$KS_B64" | base64 -d > /tmp/firma.p12
+          $BT/zipalign -p 4 android/app/build/outputs/apk/release/app-release-unsigned.apk /tmp/a.apk
+          $BT/apksigner sign --ks /tmp/firma.p12 --ks-pass env:KS_PASS --out gestor-de-tienda.apk /tmp/a.apk
+      - name: Publicar la APK
+        run: gh release create "v$VER" gestor-de-tienda.apk --title "Versión $VER" --notes "APK de Android" || gh release upload "v$VER" gestor-de-tienda.apk --clobber
