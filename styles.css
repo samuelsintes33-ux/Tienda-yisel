@@ -70,3 +70,4 @@ main:has(.sq){max-width:none;min-height:100dvh;display:flex;padding:14px}#app:ha
 html{scrollbar-gutter:stable}#app:not(.anim) .k,#app:not(.anim) .box,#app:not(.anim) .sq button{animation:none}
 .ov.full{padding:0;background:var(--bg)}.full .box{max-width:1200px;height:100%;border-radius:0;padding:env(safe-area-inset-top,0px) 14px 14px}.full .notes{grid-template-columns:repeat(auto-fill,minmax(10rem,1fr));gap:14px}.full .note{height:13rem}.full #nb{height:50vh}
 .ps{margin:4px 0 8px;position:sticky;top:68px;z-index:1}.plist{max-height:38vh;overflow:auto;display:grid;gap:6px;align-content:start}.pi{display:flex;justify-content:space-between;gap:8px;align-items:center;text-align:left}.pi small{white-space:nowrap}.pi.on small{color:inherit}
+.comp .more{display:none}.list .it{flex-wrap:wrap}.list .more{flex-basis:100%}

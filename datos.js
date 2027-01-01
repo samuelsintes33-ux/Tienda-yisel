@@ -5,14 +5,14 @@ async function load(){
  S.P.forEach(p=>p.lots=p.lots||[{q:Math.max(0,p.a+p.t+p.e),c:p.costo}]);S.rate=S.rate||0;S.rates=S.rates||{};role=S.role||'';tab=role=='v'?'Cierre':role?'Almacén':'';render();
 }
 function save(m){
- S.rev++;syncErr='';setTimeout(sync,3000);record();
+ S.rev++;syncErr='';setTimeout(sync,500);record();
  S.log.unshift({t:Date.now(),who:role=='d'?'Dueña':'Vendedora',m});S.log=S.log.slice(0,1000);
  const fail=()=>say('No se pudo guardar en este equipo. Exporta un respaldo.');
  try{const x=store();x.oncomplete=()=>say(m);x.onerror=fail}catch(e){fail()}
  render();
 }
 let sub='',hd='',open=false,fopen=false,per='Día',reg=null;
-const VER='0.9.4';
+const VER='0.9.7';
 function take(p,n){const used=[];while(n>0&&p.lots.length){const l=p.lots[0],q=Math.min(n,l.q);if(q)used.push({q,c:l.c});l.q-=q;n-=q;if(!l.q)p.lots.shift()}if(n>0)used.push({q:n,c:p.costo});return used}
 const rateLine=k=>S.rates[k]?`Tasa del ${fdate(k)}: 1 USD = ${S.rates[k]} CUP (elTOQUE o registrada a mano)`:'';
 const usd=(v,r)=>r?`<small>≈ ${(v/r).toFixed(2)} USD</small>`:'';
@@ -30,7 +30,7 @@ function press(k){if(k=='C')expr='';else if(k=='⌫')expr=expr.slice(0,-1);else 
  $('#scr').textContent=expr||'0'}
 const opt=sel=>Object.keys(UNITS).map(u=>`<option ${u==sel?'selected':''}>${u}</option>`).join('');
 const inp=(id,l,v='')=>`<label>${l}<input type="number" inputmode="decimal" id="${id}" data-conv value="${v}"></label>`;
-const tools=()=>`${memoBox()}<div class="k"><div id="scr" aria-live="polite">${expr||'0'}</div><div class="keys">${['C','⌫','%','÷','7','8','9','×','4','5','6','−','1','2','3','+','0','.','='].map(k=>`<button data-key="${k}" ${k=='='?'class="pr" style="grid-column:span 2"':''}>${k}</button>`).join('')}</div></div>
+const tools=()=>`${alarmBox()}${memoBox()}<div class="k"><div id="scr" aria-live="polite">${expr||'0'}</div><div class="keys">${['C','⌫','%','÷','7','8','9','×','4','5','6','−','1','2','3','+','0','.','='].map(k=>`<button data-key="${k}" ${k=='='?'class="pr" style="grid-column:span 2"':''}>${k}</button>`).join('')}</div></div>
 <details class="k"><summary>⚖️ Peso</summary>${inp('w','Cantidad')}<label>De<select id="wf" data-conv>${opt('Libra')}</select></label><label>A<select id="wt" data-conv>${opt('Kilogramo')}</select></label><p id="wr"></p>${inp('wp','Precio de cada unidad del primer peso (opcional)')}</details>
 <details class="k"><summary>💵 Dólar</summary>${inp('rate','Tasa: pesos por 1 USD',S.rate||'')}<small id="src">${rateInfo()}</small><p><button data-act="rate">Guardar tasa a mano</button></p>${inp('ca','Cantidad de dinero')}<p id="cr"></p></details>`;
 function calc(){const w=+$('#w').value,f=$('#wf').value,t=$('#wt').value,pr=+$('#wp').value,a=+$('#ca').value,r=+$('#rate').value;
@@ -95,5 +95,5 @@ const bar=v=>`<div class="bar"><div class="tb">${tbtn('q','🔎','Buscar')+tbtn(
 <div class="pop" data-pop="q" ${tool=='q'?'':'hidden'}><input id="q" placeholder="Escribe el producto" aria-label="Buscar producto" value="${esc(q)}"></div>
 <div class="pop k" data-pop="f" ${tool=='f'?'':'hidden'}><div id="chips">${chips()}</div></div>${v?`<div class="pop k" data-pop="v" ${tool=='v'?'':'hidden'}>${views3()}</div>`:''}</div>`;
 const cloud=()=>`<button id="sb" data-act="cloud" aria-label="Sincronizar"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 19a5 5 0 0 1-.6-9.96A6 6 0 0 1 18 10.5 4.3 4.3 0 0 1 17.5 19z"/><g class="ar"><path d="M9.5 12.2a2.8 2.8 0 0 1 5 .3M14.7 10.4v2.2h-2.2M14.5 14a2.8 2.8 0 0 1-5-.3M9.3 15.8v-2.2h2.2"/></g></svg></button>`;
-const tags=p=>`data-f="${esc(norm(p.n))}" data-c="${esc(p.cat||'')}" data-u="${esc(p.sub||'')}"`;
+const tags=p=>`data-f="${esc(norm([p.n,p.cat,p.sub].join(' ')))}" data-c="${esc(p.cat||'')}" data-u="${esc(p.sub||'')}"`;
 let timer;function say(m){$('#msg').textContent=m||'';clearTimeout(timer);timer=setTimeout(()=>$('#msg').textContent='',3500)}
