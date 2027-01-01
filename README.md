@@ -1,4 +1,4 @@
-# Gestor de tienda 0.9.7
+# Gestor de tienda 0.9.9
 Sube todos los archivos a la raíz y activa GitHub Pages.
 
 - base.js: inicio y datos de prueba

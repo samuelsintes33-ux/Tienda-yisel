@@ -187,7 +187,8 @@ function diff(a,b,k){if(same(a,b))return;
 function patch(x,d){if('v'in d)return copy(d.v===undefined?null:d.v);if('n'in d)return(x||0)+d.n;
  if(d.add){const m=new Map(d.mod),gone=new Set(d.del),out=(x||[]).filter(i=>!gone.has(keyOf(i))).map(i=>m.has(keyOf(i))?patch(i,m.get(keyOf(i))):i),has=new Set(out.map(keyOf));return[...d.add.filter(i=>!has.has(keyOf(i))).map(copy),...out]}
  const o={...(x||{})};for(const k in d.o){if(d.o[k].x)delete o[k];else o[k]=patch(o[k],d.o[k])}return o}
-function record(){const now=shared();delete now.ops;delete now.done;if(!S.snap){S.snap=now;return}
+let recRev;
+function record(){if(S.snap&&S.rev===recRev)return;recRev=S.rev;const now=shared();delete now.ops;delete now.done;if(!S.snap){S.snap=now;return}
  const d=diff(S.snap,now);if(!d)return;const op={id:S.devId+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),ts:Date.now(),d,was:{}};
  for(const k in d.o.closeAt?.o||{})op.was[k]=S.snap.closeAt?.[k]||0;
  S.ops=[...(S.ops||[]),op].slice(-300);S.done=[...(S.done||[]),op.id].slice(-5000);S.snap=now}
@@ -209,7 +210,7 @@ function receive(remote,ch){record();const mine=S.ops||[],known=new Set(S.known?
 function fixLots(){S.P.forEach(p=>{p.lots=(p.lots||[]).map(x=>({...x}));let n=Math.max(0,p.a+p.t+p.e)-p.lots.reduce((s,x)=>s+x.q,0);if(n>0)p.lots.push({q:n,c:p.costo});else if(n<0)take(p,-n)})}
 let stale=false;
 function wiped(t){S.ops=(S.ops||[]).filter(o=>o.ts>t);S.done=S.ops.map(o=>o.id);S.draft={};S.known={};S.reset=t;stale=true}
-function refresh(){const el=document.activeElement;if(stale&&!form&&!(el&&/INPUT|TEXTAREA|SELECT/.test(el.tagName))){stale=false;render()}}
+function refresh(){const el=document.activeElement;if(stale&&(!form||form.det||form.in||form.low)&&!(el&&/INPUT|TEXTAREA|SELECT/.test(el.tagName))){stale=false;render()}}
 let running={},errs={},failAt=0,cloudAt=0,bgOn=false;
 function bgCheck(){const on=!!(NAT&&S.bg!==false&&(S.lanMode||S.code));if(on!==bgOn){bgOn=on;NAT?.LanServer.background?.({on}).catch(()=>{})}}
 async function run(ch){if(running[ch])return;running[ch]=busy=true;paint();const vk=ch=='l'?'lver':'ver',r=S.rev;S.known=S.known||{};let changed=false;
@@ -224,7 +225,7 @@ async function run(ch){if(running[ch])return;running[ch]=busy=true;paint();const
  running[ch]=false;busy=!!(running.l||running.c);syncErr=S.lanMode?errs.l||'':errs.c||'';if(changed)put();paint();refresh()}
 async function sync(manual){if(!S)return;record();bgCheck();plan();const lan=S.lanMode&&NAT,cloud=S.code&&S.lanMode!='client'&&navigator.onLine,now=Date.now(),jobs=[];
  if(lan)jobs.push(run('l'));
- if(cloud&&(manual===true||(errs.c?now-failAt>30000:now-cloudAt>10000||S.rev!=S.sent&&!S.lanMode))){cloudAt=now;jobs.push(run('c'))}
+ if(cloud&&(manual===true||(errs.c?now-failAt>30000:now-cloudAt>(document.hidden?15000:3000)||S.rev!=S.sent&&!S.lanMode))){cloudAt=now;jobs.push(run('c'))}
  if(!jobs.length)return paint();await Promise.all(jobs)}
 async function findHub(){const key=$('#lkey').value.trim();if(key.length<4)return say('Escribe la clave del equipo.');S.lanKey=key;put();say('Buscando el equipo principal…');
  const own=((await NAT.LanServer.ips()).ips||'').split(' o ').filter(Boolean);
@@ -233,7 +234,7 @@ async function findHub(){const key=$('#lkey').value.trim();if(key.length<4)retur
    if(found){if(found.s==403)return say('Encontré un principal, pero la clave no coincide.');return joinHub(found.x,key)}}}
  say('No encontré el principal. Conéctate a su zona Wi-Fi y apaga los datos móviles.')}
 function joinHub(ip,key){S.lanMode='client';S.lanIp=ip;S.lanKey=key;S.lver=0;if(S.known)delete S.known.l;save('Conectando con el principal…');setTimeout(sync,300)}
-setInterval(()=>{sync();refresh()},3000);addEventListener('focus',sync);addEventListener('online',sync);document.addEventListener('visibilitychange',()=>S&&sync());
+setInterval(()=>{sync();refresh()},1000);addEventListener('focus',sync);addEventListener('online',sync);document.addEventListener('visibilitychange',()=>S&&sync());
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e});
 const cloudBox=()=>notifBox()+lanBox()+(NAT?`<h3>Segundo plano</h3><button data-act="bg">Sincronizar en segundo plano: ${S.bg===false?'no':'sí'}</button>`:'')+`<h3>Respaldo</h3><p>${NAT?'Se guarda solo cada día en Documentos/GestorDeTienda.':'Guarda una copia de los datos.'}</p><button data-act="bk">Guardar copia ahora</button>`+`<h3>Nube</h3>${S.code?`<p><b>Equipo activado</b><br>Código terminado en ${esc(S.code.slice(-4))}<br>${esc(status())}</p><div class="opts"><button data-act="check">🔍 Verificar conexión</button><button class="pr" data-act="now">Sincronizar ahora</button><button data-act="unlink">${sure=='unlink'?'Tocar otra vez para quitarlo':'Cambiar o quitar código'}</button></div><p id="chk"></p>`:'<p>Escribe el código de este equipo.</p><div class="r"><input type="text" id="code" placeholder="GT-XXXX-XXXX-XXXX" aria-label="Código"><button class="pr" data-act="activate">Activar</button></div>'}<h3>Instalar la aplicación</h3><p><button data-act="install">📲 Instalar en este equipo</button></p><small>Computadora (Chrome o Edge): icono de instalar en la barra de direcciones. Android: menú ⋮, Instalar aplicación. iPhone: Compartir, Añadir a pantalla de inicio.</small><h3>Tarjeta de presentación</h3><label>Nombre de la tienda<input type="text" id="shop" value="${esc(S.shop||'')}"></label><label>Descripción corta<input type="text" id="desc" value="${esc(S.desc||'')}"></label><label>Foto<input type="file" id="photo" accept="image/*"></label>${S.photo?`<p><img src="${esc(S.photo)}" alt="Foto de la tienda" style="max-width:100%;max-height:160px;border-radius:14px"></p><button data-act="nophoto">Quitar foto</button>`:''}`;
 const loadImg=src=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>ok(i);i.onerror=no;i.src=src});
@@ -309,7 +310,7 @@ const tagp=n=>`data-pick data-name="${esc(norm(n))}"`;
 const picker=()=>`${seek}<input type="hidden" id="rp"><div class="plist">${S.P.map(p=>`<button class="pi" data-choose="${p.id}" ${tagp(p.n)}><b>${esc(p.n)}</b><small>Tienda ${p.t+p.e} · Almacén ${p.a}</small></button>`).join('')||'<p>Primero crea los productos.</p>'}</div><p id="chosen">Toca un producto para elegirlo.</p>`;
 const oldPw=(id,has)=>has?`<label>Contraseña actual<input type="password" id="${id}"></label>`:'';
 async function backup(auto){if(!NAT){if(!auto)give(`gestor-respaldo-${day()}.json`,new Blob([clean()],{type:'application/json'}));return}
- if(auto&&S.bkDay==day())return;const n=(S.bkNum||0)+1,path=`GestorDeTienda/respaldos/${day()}/respaldo-${String(n).padStart(3,'0')}-${day()}-${role=='d'?'almacen':'tienda'}.json`,o={path,data:clean(),encoding:'utf8',recursive:true};
+ if(auto&&S.bkDay==day())return;try{await NAT.Filesystem.requestPermissions?.()}catch(e){}const n=(S.bkNum||0)+1,path=`GestorDeTienda/respaldos/${day()}/respaldo-${String(n).padStart(3,'0')}-${day()}-${role=='d'?'almacen':'tienda'}.json`,o={path,data:clean(),encoding:'utf8',recursive:true};
  try{try{await NAT.Filesystem.writeFile({...o,directory:'DOCUMENTS'})}catch(e){await NAT.Filesystem.writeFile({...o,directory:'EXTERNAL'})}S.bkNum=n;S.bkDay=day();S.backupAt=Date.now();put();$('#rem')?.remove();if(!auto)say('Copia guardada: '+path)}catch(e){if(!auto)say('No se pudo guardar la copia.')}}
 // red Wi-Fi sin internet
 async function lanCall(S_v,data){const r=await NAT.CapacitorHttp.request({url:`http://${S.lanMode=='hub'?'127.0.0.1':S.lanIp}:8787/s?k=${S.lanKey}&v=${S_v}`,method:data?'POST':'GET',data:data?JSON.stringify(data):undefined,headers:{'Content-Type':'text/plain'},connectTimeout:6000,readTimeout:20000,responseType:'text'});
@@ -333,7 +334,9 @@ async function plan(force){const LN=NAT?.LocalNotifications;if(!LN||!role)return
   if(list.length)await LN.schedule({notifications:list})}catch(e){sig=''}}
 async function testNote(){const LN=NAT.LocalNotifications;if((await LN.requestPermissions()).display!='granted')return say('Activa las notificaciones en los ajustes del teléfono.');await LN.createChannel({id:'avisos',name:'Avisos y recordatorios',importance:5});await LN.schedule({notifications:[{id:9,title:'Gestor de tienda',body:report()||'Todo en orden: no hay productos agotándose.',channelId:'avisos',schedule:{at:new Date(Date.now()+3000),allowWhileIdle:true}}]});say('Llegará en unos segundos.')}
 const notifBox=()=>{if(!NAT)return'';const c=NT();return`<h3>Notificaciones</h3><label>Cada cuánto avisar<select id="nfreq">${[['off','Nunca'],['2h','Cada 2 horas'],['4h','Cada 4 horas'],['day','Una vez al día'],['2d','Cada 2 días'],['week','Cada semana']].map(([v,l])=>`<option value="${v}" ${c.freq==v?'selected':''}>${l}</option>`).join('')}</select></label><label>Hora (para avisos diarios o más espaciados)<input type="time" id="nhour" value="${c.hour}"></label><div class="opts"><button data-act="nstock">Productos que se acaban: ${c.stock?'sí':'no'}</button><button data-act="nnotes">Recordatorios de notas: ${c.notes?'sí':'no'}</button></div><div class="opts"><button class="pr" data-act="nsv">Guardar</button><button data-act="ntest">Probar ahora</button></div>`};
-const alarmBox=()=>`<details class="k"><summary>⏰ Poner alarma</summary>${NAT?`<label>Hora<input type="time" id="al"></label><label>¿Para qué?<input type="text" id="alm" placeholder="Apagar la nevera"></label><div class="opts"><button class="pr" data-act="alset">Poner alarma</button><button data-act="allist">Ver mis alarmas</button></div><small>Suena en este teléfono, en las próximas 24 horas. Se quita desde el Reloj.</small>`:'<p>Las alarmas funcionan en la APK del teléfono.</p>'}</details>`;
+const alarmBox=()=>`<details class="k"><summary>⏰ Poner alarma</summary>${NAT?`<label>Hora<input type="time" id="al"></label><label>¿Para qué?<input type="text" id="alm" placeholder="Apagar la nevera"></label><div class="opts"><button class="pr" data-act="alset">Poner alarma</button><button data-act="allist">Ver mis alarmas</button></div><small>${window.Capacitor.platform=='win'?'Suena en esta computadora en las próximas 24 horas. Deja el programa abierto o junto al reloj.':'Suena en este teléfono, en las próximas 24 horas. Se quita desde el Reloj.'}</small>`:'<p>Las alarmas funcionan en la APK del teléfono.</p>'}</details>`;
+const folder=n=>n.startsWith('cierre')?'cierres':n.startsWith('inventario')?'inventarios':n.startsWith('compra')?'compras':'otros';
+async function keep(name,data){try{await NAT.Filesystem.requestPermissions?.();await NAT.Filesystem.writeFile({path:`GestorDeTienda/${folder(name)}/${day()}/${name}`,data,directory:'DOCUMENTS',recursive:true})}catch(e){}}
 let kb;addEventListener('focusin',e=>{if(e.target.matches('input:not([type=date]),textarea')){clearTimeout(kb);document.body.classList.add('typing');setTimeout(()=>document.activeElement==e.target&&e.target.scrollIntoView({block:'center',behavior:'smooth'}),300)}});
 addEventListener('focusout',()=>kb=setTimeout(()=>document.body.classList.remove('typing'),350));
 load();
