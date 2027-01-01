@@ -186,10 +186,10 @@ function record(){const now=shared();delete now.ops;delete now.done;if(!S.snap){
  for(const k in d.o.closeAt?.o||{})op.was[k]=S.snap.closeAt?.[k]||0;
  S.ops=[...(S.ops||[]),op].slice(-300);S.done=[...(S.done||[]),op.id].slice(-5000);S.snap=now}
 // lo de la nube o del principal + mis cambios que todavía no tiene
-function receive(remote){record();const mine=S.ops||[],synced=S.synced;
+function receive(remote,ch){record();const mine=S.ops||[],known=new Set(S.known?.[ch]||[]);
  if(remote.reset&&remote.reset!==S.reset)wiped(remote.reset);
  let st=copy(remote);const done=new Set(st.done||[]),ops=st.ops||[];
- const missing=st.done||!synced?mine.filter(o=>!done.has(o.id)&&!(remote.reset&&o.ts<remote.reset)).sort((a,b)=>a.ts-b.ts):[];
+ const missing=mine.filter(o=>!done.has(o.id)&&!(!remote.done&&known.has(o.id))&&!(remote.reset&&o.ts<remote.reset)).sort((a,b)=>a.ts-b.ts);
  for(const op of missing){done.add(op.id);ops.push(op);
   if(Object.entries(op.was).some(([k,v])=>st.closeAt?.[k]&&st.closeAt[k]!==v))continue;
   st=patch(st,op.d)}
@@ -209,7 +209,7 @@ async function sync(){const lan=S&&S.lanMode&&NAT,cloud=S&&S.code&&S.lanMode!='c
   const call=(v,data)=>ch=='l'?lanCall(v,data):rpc('sincronizar',{p_codigo:S.code,p_dispositivo:S.devId,p_version:v,p_datos:data});
   try{for(let i=0;i<3;i++){record();let got=await call(S[vk]||0,null);const k=new Set(S.known[ch]||[]),pend=(S.done||[]).some(id=>!k.has(id));
     if(!got.datos&&got.version){if(!pend&&S.synced)break;got=await call(-1,null)}
-    let push=!got.version;if(got.datos){push=receive(got.datos)>0;S[vk]=got.version;S.known[ch]=got.datos.done||[]}else S[vk]=0;
+    let push=!got.version;if(got.datos){push=receive(got.datos,ch)>0||!got.datos.done;S[vk]=got.version;S.known[ch]=got.datos.done||[]}else S[vk]=0;
     if(!push){S.known[ch]=S.done||[];break}
     record();const mine=shared(),w=await call(S[vk],mine);if(w.ok){S[vk]=w.version;S.known[ch]=mine.done||[];S.synced=true;break}}}catch(e){err=ch=='l'?'No se pudo conectar con el equipo principal. '+(e.message||''):netMsg(e)}}
  syncErr=err;if(!err){S.sent=r;S.lastSync=Date.now()}put();busy=false;paint();refresh()}
@@ -300,7 +300,7 @@ async function backup(auto){if(!NAT){if(!auto)give(`gestor-respaldo-${day()}.jso
  try{try{await NAT.Filesystem.writeFile({...o,directory:'DOCUMENTS'})}catch(e){await NAT.Filesystem.writeFile({...o,directory:'EXTERNAL'})}S.bkNum=n;S.bkDay=day();S.backupAt=Date.now();put();$('#rem')?.remove();if(!auto)say('Copia guardada: '+path)}catch(e){if(!auto)say('No se pudo guardar la copia.')}}
 // red Wi-Fi sin internet
 async function lanCall(S_v,data){const r=await NAT.CapacitorHttp.request({url:`http://${S.lanMode=='hub'?'127.0.0.1':S.lanIp}:8787/s?k=${S.lanKey}&v=${S_v}`,method:data?'POST':'GET',data:data?JSON.stringify(data):undefined,headers:{'Content-Type':'text/plain'},connectTimeout:6000,readTimeout:20000,responseType:'text'});
- if(r.status!=200)throw Error(r.status==403?'La clave de la red no es correcta.':'El equipo principal no respondió.');const t=String(r.data),i=t.indexOf('\n'),j=t.indexOf('\n',i+1),rest=t.slice(j+1);return{ok:t.slice(0,i)=='ok',version:+t.slice(i+1,j),datos:rest?JSON.parse(rest):null}}
+ if(r.status!=200)throw Error(r.status==403?'La clave de la red no es correcta.':'El equipo principal no respondió.');const l=String(r.data).split('\n'),rest=l.slice(2).join('\n').trim();return{ok:l[0].trim()=='ok',version:+l[1],datos:rest?JSON.parse(rest):null}}
 function lanBox(){if(!NAT)return'';if(S.lanMode=='hub')setTimeout(()=>NAT.LanServer.ips().then(r=>{const e=$('#ips');if(e)e.textContent=r.ips||'activa la zona Wi-Fi'}),50);
  return`<h3>Wi-Fi sin internet</h3>${S.lanMode=='hub'?`<p><b>Este es el equipo principal.</b><br>Dirección: <b id="ips">…</b><br>Clave: <b>${esc(S.lanKey)}</b></p><p>Deja la app abierta.</p><button data-act="lanoff">Dejar de ser principal</button>`:S.lanMode=='client'?`<p>Conectado al principal ${esc(S.lanIp)}.<br>${esc(status())}</p><button data-act="lanoff">Salir de la red</button>`:`<label>Clave del equipo (la misma en todos)<input type="number" id="hkey" value="${esc(S.lanKey||'')}"></label><button class="pr" data-act="hub">Ser el principal</button><p>O conéctate a otro. Apaga los datos móviles.</p><label>Clave del equipo<input type="number" id="lkey" value="${esc(S.lanKey||'')}"></label><button class="pr" data-act="find">🔎 Buscar principal</button><details><summary>Escribir la dirección a mano</summary><label>Dirección<input type="text" id="lip" value="${esc(S.lanIp||'')}"></label><button data-act="join">Unirme</button></details>`}`}
 let kb;addEventListener('focusin',e=>{if(e.target.matches('input:not([type=date]),textarea')){clearTimeout(kb);document.body.classList.add('typing');setTimeout(()=>document.activeElement==e.target&&e.target.scrollIntoView({block:'center',behavior:'smooth'}),300)}});
