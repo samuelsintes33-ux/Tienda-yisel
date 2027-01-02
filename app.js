@@ -31,6 +31,8 @@ app.onclick=e=>{
  if(d.edit){form={...p};render();return scrollTo(0,0)}
  if(d.del){if(sure!='del'+p.id){sure='del'+p.id;return render()}S.P=S.P.filter(x=>x!=p);form=null;sure='';return save('Producto borrado. Los cierres anteriores se conservan.')}
  const a=d.act;
+ if(a=='wipeall'){if($('#wp').value!==S.pass)return say('Contraseña incorrecta.');if($('#wc').value.trim().toUpperCase()!=='BORRAR')return say('Escribe BORRAR para confirmar.');
+  backup(true);Object.assign(S,{P:[],days:{},mov:[],log:[],gastos:[],memo:[],bills:[],sign:{},notes:{},closeAt:{},rates:{},draft:{},seq:0,ops:[],done:[],known:{}});S.reset=Math.max(Date.now(),(S.reset||0)+1);delete S.snap;delete S.ver;delete S.lver;sure='';form=null;return save('Borrado general hecho. Llegará a los demás equipos al conectarse.')}
  if(a=='alset'){const t=$('#al').value,m=$('#alm').value.trim();if(!t)return say('Elige la hora.');const[hour,minute]=t.split(':').map(Number);return NAT.LanServer.alarm({hour,minute,message:m||'Gestor de tienda'}).then(()=>say(`Alarma puesta a las ${t}.`)).catch(()=>say('No se pudo poner la alarma en este teléfono.'))}
  if(a=='allist')return NAT.LanServer.alarm({list:true}).catch(()=>say('Abre la app Reloj del teléfono.'));
  if(a=='nsv'){Object.assign(NT(),{freq:$('#nfreq').value,hour:$('#nhour').value||'09:00'});save('Notificaciones guardadas');return plan(true)}
@@ -74,7 +76,7 @@ app.onclick=e=>{
  if(a=='gsave'){const desc=$('#gd').value.trim(),m=+$('#gm').value,f=$('#gf').value;if(!desc||!(m>0)||!f)return say('Completa el gasto.');S.gastos.unshift({id:Date.now(),d:f,desc,m});form=null;return save('Gasto guardado: '+desc)}
  if(a=='osave'){form.id=+$('#rp').value;const n=S.seq;adjust();if(S.seq!=n){form=null;render()}return}
  if(a=='reset'){if(S.fpass&&!fopen)return say('Entra primero en Finanzas.');if(sure!='reset'){sure='reset';return render()}
-  delete S.code;delete S.base;delete S.ver;Object.assign(S,{bills:[],memo:[],gastos:[],P:[],days:{},mov:[],log:[],sign:{},notes:{},closeAt:{},draft:{},rates:{},seq:0});sure='';form=null;return save('Datos borrados en este equipo. La nube no se tocó.')}
+  delete S.code;delete S.base;delete S.ver;if(S.lanMode=='hub')NAT?.LanServer.stop();for(const k of['lanMode','lver','synced','snap','reset'])delete S[k];Object.assign(S,{ops:[],done:[],known:{},bills:[],memo:[],gastos:[],P:[],days:{},mov:[],log:[],sign:{},notes:{},closeAt:{},draft:{},rates:{},seq:0});sure='';form=null;return save('Datos borrados solo en este equipo. Activa un código para volver a cargarlos.')}
  if(a=='hide'){const x=S.P.find(p=>p.id==(form.id||form.in));x.hide=!x.hide;save((x.hide?'Oculto al compartir: ':'Se comparte: ')+x.n)}
  if(a=='low'){form={low:1};return render()}
  if(a=='tools'){form={tools:1};return render()}
@@ -194,7 +196,7 @@ function record(){if(S.snap&&S.rev===recRev)return;recRev=S.rev;const now=shared
  S.ops=[...(S.ops||[]),op].slice(-300);S.done=[...(S.done||[]),op.id].slice(-5000);S.snap=now}
 // lo de la nube o del principal + mis cambios que todavía no tiene
 function receive(remote,ch){record();const mine=S.ops||[],known=new Set(S.known?.[ch]||[]);
- if(remote.reset&&remote.reset!==S.reset)wiped(remote.reset);
+ if((S.reset||0)>(remote.reset||0))return 1;if(remote.reset&&remote.reset!==S.reset)wiped(remote.reset);
  let st=copy(remote);const done=new Set(st.done||[]),ops=st.ops||[];
  const missing=mine.filter(o=>!done.has(o.id)&&!(!remote.done&&known.has(o.id))&&!(remote.reset&&o.ts<remote.reset)).sort((a,b)=>a.ts-b.ts);
  for(const op of missing){done.add(op.id);ops.push(op);
