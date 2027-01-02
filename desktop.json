@@ -1,3 +1,1 @@
-{"name":"gestor-de-tienda","productName":"Gestor de tienda","version":"1.0.0","description":"Gestor de tienda","author":"Gestor de tienda","main":"electron-main.js",
- "devDependencies":{"electron":"33.4.11","electron-builder":"25.1.8"},
- "build":{"appId":"com.gestordetienda.app","files":["**/*"],"win":{"target":"nsis","icon":"icon-512.png"},"nsis":{"artifactName":"GestorDeTienda-Instalador.exe","oneClick":true}}}
+{"name": "gestor-de-tienda", "productName": "Gestor de tienda", "version": "1.0.0", "description": "Gestor de tienda", "author": "Gestor de tienda", "main": "electron-main.js", "devDependencies": {"electron": "33.4.11", "electron-builder": "25.1.8"}, "build": {"appId": "com.gestordetienda.app", "files": ["**/*"], "win": {"target": "nsis", "icon": "icon-512.png", "publish": null}, "nsis": {"artifactName": "GestorDeTienda-Instalador.exe", "oneClick": true, "publish": null}, "publish": null}}
