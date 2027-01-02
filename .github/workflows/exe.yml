@@ -1,0 +1,31 @@
+name: Crear programa para Windows
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  exe:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Compilar y publicar
+        run: |
+          VER=$(grep -ho "const VER='[0-9.]*'" *.js | head -1 | cut -d"'" -f2)
+          mkdir desk
+          cp index.html styles.css *.png manifest.json base.js datos.js herramientas.js vistas.js app.js jspdf.umd.min.js electron-main.js preload.js desk/
+          cp desktop.json desk/package.json
+          cd desk
+          npm version "$VER" --no-git-tag-version --allow-same-version
+          npm install
+          npx electron-builder --win nsis --publish never
+          gh release create "v$VER" dist/*.exe --title "Versión $VER" --notes "Android y Windows" || gh release upload "v$VER" dist/*.exe --clobber
